@@ -1,3 +1,5 @@
+/** How someone's picture is framed on their invite: a circle, or a square with soft corners. */
+export type InviteFrame = "circle" | "square";
 /** A stage key from the church's own journey, e.g. "first_timer", "member", "certified". */
 export type Stage = string;
 
@@ -28,7 +30,9 @@ export type Person = {
   anniversary?: string; // wedding anniversary YYYY-MM-DD
   feedback?: Feedback[];
   /** Their own choices: announcements off, nudge email time. */
-  prefs?: { noAnnouncements?: boolean; noNudgeEmail?: boolean; noReportEmails?: boolean; noEmails?: boolean };
+  prefs?: { noAnnouncements?: boolean; noNudgeEmail?: boolean; noReportEmails?: boolean; noEmails?: boolean;
+    /** How their picture is framed when they share an invite with it (whether it's shown is chosen per event: invite_faces). */
+    inviteFrame?: InviteFrame };
   /** Answers to the church's extra fields, by field id. */
   custom?: Record<string, string>;
   /** People who joined through Traqi search are "not yet confirmed" until the admin confirms them. */
@@ -52,6 +56,8 @@ export type Person = {
   awaitingStage?: string;
   /** Branch this person belongs to, for churches with branches. */
   branchId?: string;
+  /** Their invite name, for links like traqi.church/heirs/rise-2026/tunde. Given by the database with their first login; never changes. */
+  inviteCode?: string;
 };
 
 export type Church = {
@@ -318,6 +324,8 @@ export type ChurchEvent = {
   categories?: TicketCategory[];
   /** People check themselves in at the venue with a code: printed (valid during event hours) and/or on a screen (changes every minute). */
   venueCheckin?: { on: boolean; printed: boolean; screen: boolean; secret: string };
+  /** The look chosen for the landscape invite (for screens); the page's look when empty. */
+  landscapeLook?: EventLook;
   /** A published event's unpublished changes, kept until "Update page" is pressed. */
   draft?: { event: ChurchEvent; at: string };
 };
@@ -388,6 +396,18 @@ export type Registration = {
   checkinLog?: CheckinMark[];
   /** The ticket category chosen. */
   category?: string;
+  /** Registered at the door on the day. */
+  walkIn?: boolean;
+  // ---- Round 10: who invited them (worked out by the database, never sent by the form) ----
+  /** Registered since invites began, so the form asked who invited them. */
+  inviteAsked?: boolean;
+  invitedById?: string;
+  /** link: came with their link · exact: typed their exact name · confirmed: they said Yes · manager: set by the committee or an editor. */
+  invitedVia?: "link" | "exact" | "confirmed" | "manager";
+  /** The inviter's name; before they're matched, the name that was typed. */
+  invitedByName?: string;
+  /** The closest match, asked "You invited Ada Obi. Yes or No?". Direct until they say Yes. */
+  inviteAsk?: { personId: string; name: string; typed: string; status: "waiting" | "yes" | "no"; at: string; answeredAt?: string };
 };
 
 export type CountLine = { category: string; amount: number; currency: string };
@@ -416,6 +436,18 @@ export type Outreach = { id: string; name: string; date: string; area?: string; 
 export type Challenge = {
   id: string; name: string; description?: string; start: string; end: string; target?: number; targetEach?: number;
   createdById: string; at: string; participantIds: string[]; extraFollowers?: ExtraFollowers;
+};
+/** An invite challenge on one event (round 11): who invites the most people. Separate from the soul-winning Challenge above. */
+export type EventChallenge = {
+  id: string; eventId: string; name: string; description?: string;
+  /** Dates, both included: YYYY-MM-DD. */
+  start: string; end: string;
+  target?: number; prize?: string;
+  /** Registrations with no inviter join the board as "Direct invite". Set by the challenge's creators and editors. */
+  includeDirect?: boolean;
+  /** Also count registrations from before it started. */
+  includeEarlier?: boolean;
+  status: "open" | "closed"; createdById: string; at: string;
 };
 /** Someone met during an outreach, or invited by anyone in the church. They agreed to be contacted. */
 export type OutreachContact = {
@@ -459,7 +491,7 @@ export type ChurchInvite = {
 };
 /** One line of a fund request or spending report. */
 export type FundLine = { id: string; item: string; qty: number; unit: number; groupId?: string; receipt?: string };
-export type FundStage = "committee" | "finance" | "pastor" | "approved" | "returned" | "declined" | "paid" | "closed";
+export type FundStage = "department" | "committee" | "finance" | "pastor" | "approved" | "returned" | "declined" | "paid" | "closed";
 /**
  * A fund request: a leader asks for money with a budget. It moves along the church's chosen route
  * (pastor; finance then pastorate; or finance can approve up to a limit), is paid in one or more parts,
@@ -480,7 +512,30 @@ export type FundRequest = {
   parentId?: string; childIds?: string[];
   history: { at: string; byId: string; action: string; note?: string }[];
   payments: { id: string; at: string; byId: string; amount: number; note?: string }[];
+  /** Round 12: listed equipment this budget is about, why, and a copy of each as it was. */
+  equipmentIds?: string[];
+  equipmentPurpose?: "repair" | "replace" | "service" | "parts" | "other";
+  equipment?: { id: string; name: string; note?: string; model?: string; serial?: string; condition?: string; location?: string; quantity?: number }[];
+  /** With no head (or no committee reviewer), the admin may pass it to the right person to decide. */
+  delegatedToId?: string;
   report?: { at: string; lines: FundLine[]; returned?: number; note?: string; reviewedById?: string; reviewedAt?: string };
+};
+/** What someone fills in about a piece of equipment. */
+export type EquipmentFields = {
+  name: string; note?: string; model?: string; serial?: string; size?: string; condition?: string; quantity?: number; location?: string; cost?: number; warranty?: string; photo?: string;
+  /** Their own rows. */
+  rows?: { label: string; value: string }[];
+};
+export type EquipmentStatus = "pending" | "returned" | "rejected" | "approved" | "retired";
+/** A piece of equipment a department owns (round 12). Retired, never deleted. */
+export type Equipment = EquipmentFields & {
+  id: string; groupId: string; status: EquipmentStatus; byId: string; at: string;
+  approvedById?: string; approvedAt?: string;
+  /** A member's change, waiting for the head. The old version stays until it's confirmed. */
+  pending?: { byId: string; at: string; next: EquipmentFields };
+  /** With no head, the admin may pass it to the right person to decide. */
+  delegatedToId?: string;
+  history: { at: string; byId: string; action: string; note?: string }[];
 };
 /** How fund requests flow. Set by the pastor or finance lead. */
 export type FinanceSetup = {

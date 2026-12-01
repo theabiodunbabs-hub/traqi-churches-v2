@@ -47,7 +47,7 @@ export function happeningNow(e: ChurchEvent, now = Date.now()): { day?: EventDay
 
 export const isLiveNow = (e: ChurchEvent, now = Date.now()) => !!happeningNow(e, now);
 
-/** The short public link: traqi.space/heirs/rise-2026 */
+/** The short public link: traqi.church/heirs/rise-2026. Which link to share: see invite-link.ts. */
 export const eventPath = (churchSlug: string, e: Pick<ChurchEvent, "slug">) => `/${churchSlug}/${e.slug}`;
 
 export function slugify(s: string) {
@@ -131,6 +131,26 @@ export const isRequired = (q: Pick<EventQuestion, "label" | "required">) => q.re
 /** "Ada Grace Obi" → first "Ada", last "Grace Obi". For older registrations saved with one name. */
 export const splitName = (full: string) => { const p = full.trim().split(/\s+/); return { first: p[0] ?? "", last: p.slice(1).join(" ") }; };
 export const joinName = (first?: string, last?: string) => [first?.trim(), last?.trim()].filter(Boolean).join(" ");
+
+/** What to show faintly inside a typed answer, from the question's words, else its type. */
+export function placeholderFor(q: Pick<EventQuestion, "label" | "type">): string {
+  const l = q.label;
+  if (q.type === "phone") return "+234 803 123 4567";
+  if (q.type === "email") return "you@email.com";
+  if (q.type === "number") return /child|kid/i.test(l) ? "e.g. 2" : "e.g. 1";
+  if (q.type === "date") return "Choose a date";
+  if (q.type === "long") return /pray|trust/i.test(l) ? "Share it here. It's kept private." : /suggest|better|improve/i.test(l) ? "Tell us what would make it better" : "Type your answer here";
+  if (/emergency/i.test(l)) return "Ada Obi, +234 803 123 4567";
+  if (/phone|whatsapp|number to call/i.test(l)) return "+234 803 123 4567";
+  if (/spouse|husband|wife/i.test(l)) return "e.g. Grace Adeyemi";
+  if (/church|ministry|fellowship/i.test(l)) return "e.g. Grace Assembly, Ikeja";
+  if (/school|workplace|company|office/i.test(l)) return "e.g. University of Lagos";
+  if (/coming from|location|area|city|town|address|where/i.test(l)) return "e.g. Ikeja, Lagos";
+  if (/food|diet|allerg/i.test(l)) return "e.g. No peanuts";
+  if (/occupation|work|career|profession|job/i.test(l)) return "e.g. Nurse";
+  if (/name/i.test(l)) return "e.g. Ada Obi";
+  return "Type your answer";
+}
 
 /** Whether a one-choice question shows as a dropdown list: the organiser's choice, else T-shirt sizes. */
 export const showsDropdown = (q: Pick<EventQuestion, "type" | "label" | "display">) =>

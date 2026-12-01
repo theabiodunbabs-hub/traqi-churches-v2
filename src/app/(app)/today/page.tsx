@@ -9,6 +9,8 @@ import { ReachOut, messages } from "@/components/care";
 import { MeetingLink, PastorBoard } from "@/components/pastor-board";
 import { MemberHome } from "@/components/member-home";
 import { EventDuties } from "@/components/event-duties";
+import { ChallengeCards } from "@/components/invite-challenges";
+import { InviteAsks } from "@/components/invite-bits";
 import { MyEvents } from "@/components/my-events";
 import { NewRoleCard, YourRolesCard } from "@/components/role-cards";
 import { TodayService } from "@/components/rollcall";
@@ -138,8 +140,10 @@ export default function Today() {
         </div>
       </section>
 
+      <InviteAsks className="mt-5" />
+      <ChallengeCards className="mt-5" />
       <EventDuties className="mt-5" />
-      <MyEvents className="mt-5" registeredOnly />
+      <MyEvents className="mt-5" />
 
       <div className="mt-6 space-y-4 empty:hidden"><NewRoleCard /><TodayService /><YourRolesCard />{access.leadsFamilyLife && <FamilyLifeCard />}<LastMessageCard /></div>
 

@@ -2,14 +2,20 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, Plus, Ticket, UserPlus } from "lucide-react";
+import { Check, ChevronDown, Copy, Image as ImageIcon, Plus, Ticket, UserPlus } from "lucide-react";
+import { copyText, savePicture } from "@/lib/share";
+import { shareImage } from "@/lib/share-image";
+import { faceKey, faceOn, inviteFace } from "@/lib/invites";
+import { FaceSettingsButton } from "./face-card";
+import { WhatsAppIcon } from "./care";
 import { useStore } from "@/lib/store";
 import { eventPath } from "@/lib/events";
+import { here, invitePath, shareLinkFor } from "@/lib/invite-link";
 import { memberReturn, opensFirstTime, ticketSeenKey } from "@/lib/event-join";
 import { COVERS } from "./brand";
 import { TicketCard } from "./event-landing";
 import { eventWhen } from "./event-page";
-import { cx } from "./ui";
+import { cx, toast } from "./ui";
 import type { ChurchEvent, Registration } from "@/lib/types";
 
 const seen = (k: string) => { try { return localStorage.getItem(k) === "1"; } catch { return true; } };
@@ -38,14 +44,18 @@ export function MyEvents({ className, openOnly = true, registeredOnly }: { class
 }
 
 function EventCard({ e, regs, now }: { e: ChurchEvent; regs: Registration[]; now: number }) {
-  const { state } = useStore();
+  const { state, me, shareFace } = useStore();
+  const [copied, setCopied] = useState(false);
+  const [making, setMaking] = useState(false);
   const isReg = regs.length > 0;
   const [open, setOpen] = useState(false);
   // First time a new ticket is seen: open, so it can be downloaded straight away
   useEffect(() => { if (regs.some((r) => opensFirstTime(r, seen, now))) setOpen(true); }, [regs, now]);
   useEffect(() => { if (open) regs.forEach((r) => markSeen(ticketSeenKey(r.id))); }, [open, regs]);
   const path = eventPath(state.church.slug, e);
-  const url = typeof window === "undefined" ? path : `${location.origin}${path}`;
+  // Their own invite link, on the ticket, the copy button and "Register someone else"
+  const url = shareLinkFor({ place: "home", church: state.church.slug, event: e.slug, myCode: me?.inviteCode, origin: here() });
+  const invite = `*${e.title}*\n${eventWhen(e)}\n\nRegister free: ${url}`;
   const days = Math.max(0, Math.ceil((Date.parse(e.start) - now) / 864e5));
   const church = { name: state.church.name, slug: state.church.slug, profile: state.church.profile };
   const pending = regs.some((r) => r.status !== "confirmed");
@@ -78,7 +88,7 @@ function EventCard({ e, regs, now }: { e: ChurchEvent; regs: Registration[]; now
               <>
                 {regs.map((r) => <TicketCard key={r.id} e={e} church={church} url={url} t={{ name: r.name, ticket: r.ticket, status: r.status, category: r.category }} />)}
                 <div className="flex flex-wrap gap-2">
-                  <Link href={path} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-[14.5px] font-semibold text-white"><UserPlus size={16} /> Register someone else</Link>
+                  <Link href={invitePath(state.church.slug, e.slug, me?.inviteCode)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-[14.5px] font-semibold text-white"><UserPlus size={16} /> Register someone else</Link>
                   <Link href={`/events/${e.id}`} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-2xl bg-surface px-4 text-[14px] font-semibold ring-1 ring-line">Open the event</Link>
                 </div>
               </>
@@ -87,6 +97,17 @@ function EventCard({ e, regs, now }: { e: ChurchEvent; regs: Registration[]; now
                 <p className="text-[14px] text-ink-soft">{e.theme || e.tagline || "Registration is open."} Your details are filled in for you.</p>
                 <Link href={memberReturn(path, true)} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-[15px] font-semibold text-white"><Ticket size={16} /> Register now</Link>
               </>
+            )}
+            {e.registration !== false && me?.inviteCode && (
+              <div className="rounded-2xl bg-surface p-3 ring-1 ring-line">
+                <div className="flex items-start justify-between gap-3"><p className="text-[13.5px] font-semibold">Your invite link</p><FaceSettingsButton e={e} /></div>
+                <p className="num mt-0.5 truncate text-[13px] text-ink-soft">{url.replace(/^https?:\/\//, "")}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button type="button" onClick={() => { shareFace(e); void copyText(url, "Copy your invite link").then((ok) => { if (ok) { setCopied(true); setTimeout(() => setCopied(false), 1800); } }); }} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-page px-3 text-[13.5px] font-semibold ring-1 ring-line">{copied ? <><Check size={15} /> Copied</> : <><Copy size={15} /> Copy link</>}</button>
+                  <a onClick={() => shareFace(e)} href={`https://wa.me/?text=${encodeURIComponent(invite)}`} target="_blank" rel="noreferrer" className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-[#25d366] px-3 text-[13.5px] font-semibold text-white"><WhatsAppIcon size={15} /> WhatsApp</a>
+                  <button type="button" disabled={making} onClick={async () => { shareFace(e); setMaking(true); try { await savePicture(await shareImage(e, { name: church.name, color: church.profile?.color, logo: church.profile?.logo }, url, "story", undefined, me ? inviteFace(me, faceOn(me, state.inviteFaces[faceKey(me.id, e.id)])) : null), `${e.slug}-invite.png`, { title: e.title, text: invite }); } catch { toast("Couldn't make the picture. Try again."); } setMaking(false); }} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-page px-3 text-[13.5px] font-semibold ring-1 ring-line"><ImageIcon size={15} /> {making ? "Making…" : "Status picture"}</button>
+                </div>
+              </div>
             )}
           </div>
         </div>

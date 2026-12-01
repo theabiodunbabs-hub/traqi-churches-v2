@@ -9,6 +9,8 @@ import { DEFAULT_PROFILE, emptyCollections } from "./seed-more";
 import type { SeedState } from "./seed";
 import type { Activity, CareNote, Church, Contact, FollowCase, Group, Household, Person, Placement, Role, RoleAssignment, WelfareRequest, CounselRequest } from "./types";
 import { keyOf, type ListKey } from "./store";
+import type { InviteFace, InviteFeed } from "./invites";
+import type { Board, ChallengeCard } from "./invite-challenge";
 
 /**
  * New collections are stored whole in a `data` column, with a few plain columns
@@ -43,6 +45,8 @@ const JSON_TABLES: { key: ListKey; table: string; cols: (x: Record<string, unkno
   { key: "churchInvites", table: "church_invites", cols: (x) => ({ by_id: x.byId, audience: x.audience }) },
   { key: "challenges", table: "challenges", cols: (x) => ({ by_id: x.createdById, participant_ids: x.participantIds }) },
   { key: "outreachContacts", table: "outreach_contacts", cols: (x) => ({ by_id: x.byId, assignee_id: x.assigneeId ?? null, phone: x.phone }) },
+  { key: "equipment", table: "equipment", cols: (x) => ({ group_id: x.groupId, status: x.status, by_id: x.byId }) },
+  { key: "eventChallenges", table: "event_challenges", cols: (x) => ({ event_id: x.eventId, status: x.status, by_id: x.createdById }) },
   { key: "eventNotes", table: "event_notes", cols: (x) => ({ event_id: x.eventId, by_id: x.byId }) },
   { key: "rsvps", table: "meeting_rsvps", cols: (x) => ({ person_id: x.personId, kind: x.kind, ref_id: x.refId }) },
 ];
@@ -125,7 +129,7 @@ const person = (r: Row): Person => ({
   photo: (r.photo_url as string) ?? undefined, inactive: (r.inactive as Person["inactive"]) ?? undefined, isLeader: !!r.is_leader,
   anniversary: (r.anniversary as string) ?? undefined, feedback: (r.feedback as Person["feedback"]) ?? undefined, prefs: (r.prefs as Person["prefs"]) ?? undefined, custom: (r.custom as Person["custom"]) ?? undefined,
   confirmedAt: (r.confirmed_at as string) ?? undefined, joinedVia: (r.joined_via as Person["joinedVia"]) ?? undefined,
-  branchId: (r.branch_id as string) ?? undefined,
+  branchId: (r.branch_id as string) ?? undefined, inviteCode: (r.invite_code as string) ?? undefined,
   ...((r.extra as Pick<Person, "possibleMatchId" | "unavailable" | "probation" | "awaitingStage" | "formerHead" | "notConfirmed" | "removed" | "leftAll">) ?? {}),
 });
 
@@ -190,7 +194,7 @@ const ORDER: string[] = ["churches", "people", "groups", "group_members", "roles
   ...JSON_TABLES.map((t) => t.table), "welfare_minutes", "counsel_private", "activity_log"];
 const APPEND_ONLY = new Set<string>(["followup_contacts", "activity_log", "welfare_minutes", "counsel_private", "app_feedback"]);
 /** Collections whose removed items are deleted in the database too. */
-const DELETABLE = new Set<string>(["group_members", "role_assignments", "absences", "registrations", "message_templates", "class_sessions", "headcounts", "attendance_records", "event_notes", "meeting_rsvps"]);
+const DELETABLE = new Set<string>(["group_members", "role_assignments", "absences", "registrations", "message_templates", "class_sessions", "headcounts", "attendance_records", "event_notes", "meeting_rsvps", "event_challenges"]);
 
 /** Write what changed since the last snapshot. Returns the new snapshot, or the first error. */
 export async function syncState(prev: Snapshot, next: SeedState, churchId: string): Promise<{ snapshot: Snapshot; error?: string }> {
@@ -365,7 +369,7 @@ export async function churchPublic(slug: string) {
 }
 
 // ---------- Public pages (no sign-in) ----------
-export type PublicChurch = { name: string; slug: string; profile: Partial<NonNullable<SeedState["church"]["profile"]>>; events: SeedState["events"] };
+export type PublicChurch = { name: string; slug: string; country?: string; profile: Partial<NonNullable<SeedState["church"]["profile"]>>; events: SeedState["events"] };
 export async function churchPage(slug: string) {
   const { data } = await db().rpc("church_page", { p_slug: slug });
   return (data as PublicChurch | null) ?? null;
@@ -432,6 +436,73 @@ export async function registerEventMember(slug: string, event: string, reg: Reco
   const r = data as { status: "confirmed" | "waitlist" | "pending" | "already"; ticket: string; tickets?: { name: string; ticket: string; status: "confirmed" | "waitlist" | "pending" | "already" }[]; churchId?: string; joined?: boolean };
   if (r.churchId) { try { localStorage.setItem("traqi-church", r.churchId); } catch {} }
   return r;
+}
+/** Whose invite link is this? Their name, and their picture if they share it; null for an unknown, removed or inactive owner. */
+export async function eventInviteCard(slug: string, event: string, code: string) {
+  const { data } = await db().rpc("event_invite_card", { p_slug: slug, p_event: event, p_code: code });
+  return (data as InviteFace | null) ?? null;
+}
+/** The signed-in person's own invite name (and picture) in this church; null when nobody is signed in. */
+export async function myInviteCard(slug: string, event: string) {
+  const { data: { session } } = await db().auth.getSession();
+  if (!session) return null;
+  const { data } = await db().rpc("my_invite_card", { p_slug: slug, p_event: event });
+  return (data as (InviteFace & { code: string }) | null) ?? null;
+}
+/** I've shared my invite for this event: my picture is on for it, unless I chose otherwise. */
+export async function shareMyFace(slug: string, event: string) {
+  const { data } = await db().rpc("share_my_face", { p_slug: slug, p_event: event });
+  return data as boolean | null;
+}
+export async function setMyFace(slug: string, event: string, on: boolean) {
+  const { error } = await db().rpc("set_my_face", { p_slug: slug, p_event: event, p_on: on });
+  if (error) throw new Error(error.message);
+}
+/** My picture choices, by event. */
+export async function myFaces(church: string) {
+  const { data } = await db().rpc("my_faces", { c: church });
+  return (data as Record<string, boolean> | null) ?? {};
+}
+/** "You invited Ada Obi. Yes or No?": waiting on me, and registrations just credited to me. */
+export async function myInviteAsks(church: string): Promise<InviteFeed> {
+  const { data } = await db().rpc("my_invite_asks", { c: church });
+  return (data as InviteFeed | null) ?? { asks: [], credits: [] };
+}
+export async function answerInvite(church: string, regId: string, yes: boolean) {
+  const { error } = await db().rpc("answer_invite", { p_church: church, p_reg: regId, p_yes: yes });
+  if (error) throw new Error(error.message);
+}
+/** The committee and editors correct who invited someone (null: nobody). */
+export async function setInviter(church: string, regId: string, personId: string | null) {
+  const { error } = await db().rpc("set_inviter", { p_church: church, p_reg: regId, p_person: personId });
+  if (error) throw new Error(error.message);
+}
+export async function invitePeople(church: string, eventId: string, q: string) {
+  const { data, error } = await db().rpc("invite_people", { p_church: church, p_event: eventId, p_q: q });
+  if (error) throw new Error(error.message);
+  return (data as { id: string; name: string; dept?: string }[]) ?? [];
+}
+/** An event's registrations as the database has them now, to show without saving them back. */
+export async function readRegistrations(church: string, eventId: string) {
+  const out: SeedState["registrations"] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db().from("registrations").select("data").eq("church_id", church).eq("event_id", eventId).order("id").range(from, from + 999);
+    if (error) throw new Error(error.message);
+    out.push(...((data ?? []) as { data: SeedState["registrations"][number] }[]).map((x) => x.data));
+    if (!data || data.length < 1000) return out;
+  }
+}
+/** A challenge's boards, ranked by the database. Names and departments only. */
+export async function eventLeaderboard(church: string, challenge: string) {
+  const { data, error } = await db().rpc("event_leaderboard", { p_church: church, p_challenge: challenge });
+  if (error) throw new Error(error.message);
+  return data as Board;
+}
+/** Home: my rank and count in each open challenge. */
+export async function myChallenges(church: string) {
+  const { data, error } = await db().rpc("my_challenges", { c: church });
+  if (error) throw new Error(error.message);
+  return (data as ChallengeCard[]) ?? [];
 }
 export async function eventFeedback(slug: string, event: string, ticket: string, answers: Record<string, string>) {
   const { error } = await db().rpc("event_feedback", { p_slug: slug, p_event: event, p_ticket: ticket, p_answers: answers });

@@ -152,7 +152,7 @@ export default function Join() {
               <button type="button" key={g} onClick={() => setF({ ...f, gender: g })} className={cx("h-12 rounded-xl text-[15px] ring-1", f.gender === g ? "bg-brand-soft font-medium text-brand ring-brand" : "bg-page ring-line")}>{g === "F" ? "Female" : "Male"}</button>
             ))}</div>
           </Field>
-          <Field label="Phone number" hint="Your church uses it to reach you."><input className={inputCls} inputMode="tel" autoComplete="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="0803 123 4567" /></Field>
+          <Field label="Phone number (include country code)" hint="Your church uses it to reach you."><input className={inputCls} inputMode="tel" autoComplete="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="+234 803 123 4567" /></Field>
           <FieldGroup label="Birthday (day-month only)" hint="So the church can celebrate you. No year needed."><BirthdayPicker value={f.birthday} onChange={(v) => { setF({ ...f, birthday: v }); setErr(""); }} invalid={err.startsWith("Please choose your birthday")} /></FieldGroup>
           {err && <p className="text-sm text-alert" role="alert">{err}</p>}
           <Button variant="primary" type="submit" disabled={busy} className="h-12 w-full text-[16px]">{busy ? <Loader2 size={17} className="animate-spin" /> : null}Join {church.name.split(/[,(]/)[0]}</Button>

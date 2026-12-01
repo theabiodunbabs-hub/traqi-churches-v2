@@ -54,7 +54,7 @@ export default function UpdateDetails() {
           }}>
             <h1 className="font-display text-[28px] font-semibold leading-tight tracking-tight">Keep your details up to date</h1>
             <p className="mt-1.5 text-ink-soft">Enter the phone number {church} has for you. We&apos;ll send a short code to confirm it&apos;s you.</p>
-            <div className="mt-6"><Field label="Phone number"><input className={inputCls} inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setErr(""); }} placeholder="0803 123 4567" /></Field></div>
+            <div className="mt-6"><Field label="Phone number (include country code)"><input className={inputCls} inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setErr(""); }} placeholder="+234 803 123 4567" /></Field></div>
             {err && <p className="mt-3 text-sm text-alert" role="alert">{err}</p>}
             <Button variant="primary" type="submit" className="mt-5 h-12 w-full text-[16px]">Send code</Button>
           </form>

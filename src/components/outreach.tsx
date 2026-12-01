@@ -63,7 +63,7 @@ export function MetSomeone({ open, onClose, outreachId, challengeId }: { open: b
         <div className="space-y-4">
           <p className="text-[14px] text-ink-soft">Met someone at an outreach, at work or on the street? Add them and the follow-up team will reach out.</p>
           <Field label="Their name"><input autoFocus className={inputCls} value={f.name} onChange={(e) => { setF({ ...f, name: e.target.value }); setErr(""); }} placeholder="Chukwuemeka Obi" /></Field>
-          <Field label="Phone number"><input className={inputCls} inputMode="tel" value={f.phone} onChange={(e) => { setF({ ...f, phone: e.target.value }); setErr(""); }} placeholder="0803 123 4567" /></Field>
+          <Field label="Phone number (include country code)"><input className={inputCls} inputMode="tel" value={f.phone} onChange={(e) => { setF({ ...f, phone: e.target.value }); setErr(""); }} placeholder="+234 803 123 4567" /></Field>
           <Field label="Area (optional)"><input className={inputCls} value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })} placeholder="Ojota" /></Field>
           {!challengeId && outreaches.length > 0 && (
             <Field label="Where did you meet them?">

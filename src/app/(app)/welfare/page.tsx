@@ -143,7 +143,7 @@ function RequestDetail({ w, onDone }: { w: WelfareRequest; onDone: () => void })
   const [mode, setMode] = useState<"approve" | "decline" | "back" | null>(null);
   const [assignee, setAssignee] = useState("");
   const now = new Date().toISOString();
-  const roleLabel = w.stage === "dept" ? "Department head" : w.stage === "welfare" ? "Welfare head" : access!.isLead ? "Lead pastor" : "Pastor";
+  const roleLabel = access!.standsInWelfare(w) && !access!.isPastoral ? "Admin (no head yet)" : w.stage === "dept" ? "Department head" : w.stage === "welfare" ? "Welfare head" : access!.isLead ? "Lead pastor" : "Pastor";
   const save = (next: WelfareRequest, msg: string) => { put("welfare", next, LOG); toast(msg); onDone(); };
   const team = state.groups.filter((g) => g.tags?.includes("welfare")).flatMap((g) => g.memberIds).map((id) => state.people.find((x) => x.id === id)).filter(Boolean) as typeof state.people;
 

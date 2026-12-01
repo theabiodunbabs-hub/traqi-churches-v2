@@ -2,12 +2,17 @@ import { LIVE } from "./supabase";
 import { shrinkImage, shrinkToBlob } from "./image";
 import { uploadEventMediaLive, uploadFileLive } from "./live";
 
+/** The largest picture a member may upload of themselves. It's shrunk before it's saved. */
+export const MAX_PHOTO_MB = 10;
+export const photoTooBig = (bytes: number) => bytes > MAX_PHOTO_MB * 1024 * 1024;
+
 /**
  * Save a picture: logos, people's photos, speakers and flyers.
  * Live: shrunk and stored in the church's folder of Supabase storage. Demo: kept inline in this browser.
  */
 export async function uploadImage(file: File, kind: "logo" | "photo" | "speaker" | "flyer" | "building", size = 512, square = kind !== "flyer" && kind !== "building"): Promise<string> {
   if (!file.type.startsWith("image/")) throw new Error("Please choose an image file");
+  if (kind === "photo" && photoTooBig(file.size)) throw new Error(`That picture is ${(file.size / 1048576).toFixed(1)} MB. The most is ${MAX_PHOTO_MB} MB: choose a smaller one.`);
   if (!LIVE) return square ? shrinkImage(file, Math.min(size, 320)) : (await blobToDataUrl(await shrinkToBlob(file, Math.min(size, 900), false)));
   return uploadFileLive(await shrinkToBlob(file, size, square), kind);
 }

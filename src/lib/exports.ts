@@ -7,6 +7,7 @@ import type { Access } from "./access";
 import type { ChurchEvent, OutreachContact, Person } from "./types";
 import type { SheetSpec } from "./download";
 import { stageView } from "./journey";
+import { DIRECT_LABEL, VIA_LABEL, directKind } from "./invites";
 import { splitName } from "./events";
 import { FOLLOW_STAGES, fullName } from "./format";
 import { eventCounts, financeByMonth, lineTotal, sundaySeries } from "./domain";
@@ -102,6 +103,9 @@ export function registrationsSheet(s: SeedState, e: ChurchEvent): SheetSpec<Seed
       { key: "days", label: "Days", value: (r) => r.days.join(", "), width: 20 },
       { key: "member", label: "In the church", value: (r) => !!r.personId },
       { key: "checked", label: "Checked in", value: (r) => r.checkins.length > 0 },
+      { key: "inviter", label: "Invited by", value: (r) => (r.invitedById ? r.invitedByName : ""), width: 22 },
+      { key: "invite_via", label: "How we know", value: (r) => (r.invitedById ? VIA_LABEL[r.invitedVia ?? "link"] : `Direct: ${DIRECT_LABEL[directKind(r)!].toLowerCase()}`), width: 26 },
+      { key: "invite_typed", label: "Name they typed", value: (r) => r.inviteAsk?.typed ?? (r.invitedById ? "" : r.invitedByName), width: 22 },
       ...qs.map((q) => ({ key: `q_${q.id}`, label: q.label, value: (r: SeedState["registrations"][number]) => r.answers[q.id], width: 24 })),
       { key: "at", label: "Registered", value: (r) => r.at.slice(0, 16).replace("T", " "), width: 17 },
     ],

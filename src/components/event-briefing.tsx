@@ -1,10 +1,11 @@
 "use client";
 
 import { useRef } from "react";
-import { BedDouble, CalendarClock, Expand, Lightbulb, MapPin, TrendingUp, Users, Wallet } from "lucide-react";
+import { BedDouble, CalendarClock, Expand, Lightbulb, MapPin, TrendingUp, UserPlus, Users, Wallet } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { briefing } from "@/lib/event-mgmt";
 import { money } from "@/lib/format";
+import { DIRECT_LABEL, type DirectKind } from "@/lib/invites";
 import type { ChurchEvent } from "@/lib/types";
 import { Button, Panel, cx } from "./ui";
 
@@ -83,6 +84,20 @@ export function EventBriefing({ e }: { e: ChurchEvent }) {
           {!b.answers.length && <p className="text-[13px] text-muted">Choice questions on the form show here, e.g. T-shirt size or diet.</p>}
         </Panel>
       </div>
+
+      {/* Who is inviting */}
+      <Panel title={<span className="flex items-center gap-2"><UserPlus size={17} className="text-brand" /> Who is inviting</span>}>
+        <div className="grid gap-5 md:grid-cols-2">
+          <div>
+            <p className="mb-3 text-[14px]"><b className="num text-lg">{num(b.invites.invited)}</b> of {num(b.invites.total)} were invited by {num(b.invites.inviters)} {b.invites.inviters === 1 ? "person" : "people"}.</p>
+            {b.invites.top.length ? <Bars rows={b.invites.top.slice(0, 6).map((x) => [x.name, x.n] as [string, number])} total={b.invites.total} /> : <p className="text-sm text-muted">Nobody has invited anyone yet. Members share their own link from Home.</p>}
+          </div>
+          <div>
+            <p className="mb-3 text-[14px]"><b className="num text-lg">{num(b.invites.directTotal)}</b> came directly.</p>
+            <Bars rows={(Object.entries(b.invites.direct) as [DirectKind, number][]).filter(([, v]) => v).map(([k, v]) => [DIRECT_LABEL[k], v] as [string, number])} total={b.invites.total} tone="bg-j3" />
+          </div>
+        </div>
+      </Panel>
 
       {/* B. Financial overview */}
       <Panel title={<span className="flex items-center gap-2"><Wallet size={17} className="text-brand" /> Money</span>}>

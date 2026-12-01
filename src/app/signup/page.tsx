@@ -211,7 +211,7 @@ export default function Signup() {
             <div className="grid grid-cols-2 gap-2">{(["F", "M"] as const).map((g) => (
               <button type="button" key={g} onClick={() => setMe({ ...me, gender: g })} className={cx("h-11 rounded-xl text-sm ring-1", me.gender === g ? "bg-brand-soft font-medium text-brand ring-brand" : "bg-page ring-line")}>{g === "F" ? "Female" : "Male"}</button>
             ))}</div>
-            <Field label="Phone number"><input className={inputCls} inputMode="tel" value={me.phone} onChange={(e) => setMe({ ...me, phone: e.target.value })} placeholder="0803 123 4567" autoComplete="tel" /></Field>
+            <Field label="Phone number (include country code)"><input className={inputCls} inputMode="tel" value={me.phone} onChange={(e) => setMe({ ...me, phone: e.target.value })} placeholder="+234 803 123 4567" autoComplete="tel" /></Field>
             {!(mode === "live" && authEmail) && <Field label="Email (optional)"><input className={inputCls} type="email" value={me.email} onChange={(e) => setMe({ ...me, email: e.target.value })} /></Field>}
             <Field label="Your role">
               <div className="grid gap-2 sm:grid-cols-3">{([["lead", "Lead pastor"], ["pastor", "A pastor"], ["admin", "Church admin"]] as const).map(([k, l]) => (

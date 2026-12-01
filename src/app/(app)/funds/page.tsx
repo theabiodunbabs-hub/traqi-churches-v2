@@ -9,10 +9,13 @@ import { DownloadButton } from "@/components/download";
 import { uploadImage } from "@/lib/upload";
 import { ago, fullName, money, shortDate } from "@/lib/format";
 import {
-  DEFAULT_CATEGORIES, ROUTES, actionsFor, balance, budgetUse, firstStage, fundLinesSheet, fundsSheet, insights, isFinance, isFinanceLead, linesTotal,
+  DEFAULT_CATEGORIES, ROUTES, actionsFor, balance, budgetUse, firstStage, resumeStage, sentTo, startStage, fundLinesSheet, fundsSheet, insights, isFinance, isFinanceLead, linesTotal,
   paidOf, seesBalance, seesFund, setupOf, stageLabel, stageTone, totalOf, type FundAction,
 } from "@/lib/funds";
 import { committeeRights } from "@/lib/event-mgmt";
+import { PURPOSES, pickable, snapshotItem } from "@/lib/equipment";
+import { hasHead } from "@/lib/heads";
+import { PickPerson } from "@/components/equipment";
 import type { FinanceSetup, FundLine, FundRequest } from "@/lib/types";
 
 type Tab = "mine" | "act" | "all" | "insights" | "setup";
@@ -125,7 +128,8 @@ function FundForm({ initial, onClose, edit }: { initial: { refund?: boolean; eve
   const { state, access, me, put, newId } = useStore();
   const set = setupOf(state);
   const cats = set.categories?.length ? set.categories : DEFAULT_CATEGORIES;
-  const myGroups = state.groups.filter((g) => access?.leads.has(g.id) || g.assistants?.some((a) => a.personId === me?.id));
+  // Departments and units they head, assist or serve in. A member's request goes to the head first.
+  const myGroups = state.groups.filter((g) => !g.tags?.includes("family") || access?.leads.has(g.id)).filter((g) => access?.leads.has(g.id) || (g.parentId && access?.leads.has(g.parentId)) || g.memberIds.includes(me?.id ?? "") || g.assistants?.some((a) => a.personId === me?.id));
   // Events this person can raise a budget for: any event whose committee they sit on, or any open event if they head a department
   const eventChoices = state.events.filter((e) => Date.parse(e.end) > Date.now() && (committeeRights(e, access ?? { personId: "", isPastoral: false, isAdmin: false }).member || myGroups.length > 0) && !!e.committee?.members.length);
   const [forEvent, setForEvent] = useState<"" | "yes" | "no">(initial.eventId || edit?.eventId ? "yes" : edit ? "no" : "");
@@ -134,7 +138,10 @@ function FundForm({ initial, onClose, edit }: { initial: { refund?: boolean; eve
   const [f, setF] = useState(() => ({
     title: edit?.title ?? "", purpose: edit?.purpose ?? "", category: edit?.category ?? (ev ? "Events" : cats[0]), groupId: edit?.groupId ?? myGroups[0]?.id ?? "",
     lines: edit?.lines ?? [blankLine()], when: edit?.timeline ? "words" : "date", neededBy: edit?.neededBy ?? "", timeline: edit?.timeline ?? "", refund: edit?.refund ?? !!initial.refund,
+    items: edit?.equipmentIds ?? [] as string[], itemsFor: edit?.equipmentPurpose ?? "repair" as NonNullable<FundRequest["equipmentPurpose"]>,
   }));
+  const choices = pickable(state, f.groupId);
+  const picked = choices.filter((x) => f.items.includes(x.id));
   const [err, setErr] = useState("");
   if (!me || !access) return null;
   const send = () => {
@@ -143,15 +150,18 @@ function FundForm({ initial, onClose, edit }: { initial: { refund?: boolean; eve
     if (!f.title.trim()) return setErr("Give the request a short title.");
     const lines = f.lines.filter((l) => l.item.trim() && l.qty > 0 && l.unit > 0);
     if (!lines.length) return setErr("Add at least one line with an amount.");
-    const stage = ev ? "committee" : firstStage(state);
+    const groupId = f.groupId || undefined;
+    const stage = edit ? resumeStage(state, edit, groupId, ev?.id) : startStage(state, me.id, groupId, ev?.id);
+    const to = sentTo(state, { stage, groupId, eventId: ev?.id, byId: me.id });
     const base: FundRequest = edit ?? { id: newId("fr"), byId: me.id, at: new Date().toISOString(), title: "", purpose: "", category: "", lines: [], stage, history: [], payments: [] };
     put("funds", {
-      ...base, title: f.title.trim(), purpose: f.purpose.trim(), category: f.category, groupId: f.groupId || undefined, eventId: ev?.id, lines,
+      ...base, title: f.title.trim(), purpose: f.purpose.trim(), category: f.category, groupId, eventId: ev?.id, lines,
+      equipmentIds: picked.length ? picked.map((x) => x.id) : undefined, equipment: picked.length ? picked.map(snapshotItem) : undefined, equipmentPurpose: picked.length ? f.itemsFor : undefined,
       neededBy: f.when === "date" ? f.neededBy || undefined : undefined, timeline: f.when === "words" ? f.timeline.trim() || undefined : undefined, refund: f.refund,
       stage, returnedFrom: undefined, returnedTo: undefined,
-      history: [...base.history, { at: new Date().toISOString(), byId: me.id, action: edit ? "Sent again" : f.refund ? "Asked for a refund" : ev ? `Sent to the ${ev.title} committee` : "Sent" }],
+      history: [...base.history, { at: new Date().toISOString(), byId: me.id, action: edit ? `Sent again to ${to}` : f.refund ? `Asked for a refund, sent to ${to}` : `Sent to ${to}` }],
     }, `${edit ? "re-sent" : "sent"} a fund request: ${f.title.trim()}`);
-    toast(ev ? "Sent to the committee" : set.route === 1 ? "Sent to the pastor" : "Sent to finance");
+    toast(`Sent to ${to}`);
     onClose();
   };
   return (
@@ -168,9 +178,23 @@ function FundForm({ initial, onClose, edit }: { initial: { refund?: boolean; eve
         <Field label="Title"><input autoFocus className={inputCls} value={f.title} onChange={(e) => { setF({ ...f, title: e.target.value }); setErr(""); }} placeholder={f.refund ? "Fuel for the guest minister" : "Two wireless microphones"} /></Field>
         <Field label="What it's for"><textarea className={cx(inputCls, "min-h-20")} value={f.purpose} onChange={(e) => setF({ ...f, purpose: e.target.value })} placeholder="The pulpit mics keep cutting out during the sermon." /></Field>
         <div className="grid gap-3 sm:grid-cols-2">
-          {myGroups.length > 0 && <Field label="Department"><select className={inputCls} value={f.groupId} onChange={(e) => setF({ ...f, groupId: e.target.value })}>{myGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}<option value="">Not for a department</option></select></Field>}
+          {myGroups.length > 0 && <Field label="Department"><select className={inputCls} value={f.groupId} onChange={(e) => setF({ ...f, groupId: e.target.value, items: [] })}>{myGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}<option value="">Not for a department</option></select></Field>}
           <Field label="Category"><select className={inputCls} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{cats.map((c) => <option key={c}>{c}</option>)}</select></Field>
         </div>
+        {f.groupId && startStage(state, me.id, f.groupId, ev?.id) === "department" && <p className="rounded-2xl bg-brand-soft px-4 py-3 text-[13.5px] text-brand">{hasHead(state, f.groupId, me.id) ? "This goes to the head of department first, who sends it to church finance or an event committee." : "This department has no head yet, so it goes to the admin first."}</p>}
+        {choices.length > 0 && (
+          <div>
+            <p className="mb-2 text-[14px] font-medium">Is it about equipment the department owns? <span className="font-normal text-muted">(optional)</span></p>
+            <div className="max-h-56 space-y-1.5 overflow-y-auto rounded-2xl bg-page p-2 ring-1 ring-line">{choices.map((x) => { const on = f.items.includes(x.id); return (
+              <button type="button" role="checkbox" aria-checked={on} key={x.id} onClick={() => setF({ ...f, items: on ? f.items.filter((i) => i !== x.id) : [...f.items, x.id] })} className={cx("flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[14px] ring-1", on ? "bg-brand-soft ring-brand" : "bg-surface ring-line")}>
+                <span className={cx("flex size-5 shrink-0 items-center justify-center rounded-md", on ? "bg-brand text-white" : "ring-1 ring-line")}>{on && <Check size={12} />}</span>
+                <span className="min-w-0 flex-1"><b className="block truncate font-medium">{x.name}{(x.quantity ?? 1) > 1 ? ` × ${x.quantity}` : ""}</b><span className="block truncate text-[12.5px] text-muted">{[x.model, x.serial, x.condition, x.location].filter(Boolean).join(" · ")}</span></span>
+              </button>
+            ); })}</div>
+            <p className="mt-1 text-[12.5px] text-muted">Only items the head has approved. To change one, open Equipment.</p>
+            {picked.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{PURPOSES.map((x) => <button type="button" key={x.k} onClick={() => setF({ ...f, itemsFor: x.k })} className={cx("min-h-9 rounded-full px-3 text-[13px] ring-1", f.itemsFor === x.k ? "bg-deep text-white ring-deep" : "bg-surface ring-line")}>{x.label}</button>)}</div>}
+          </div>
+        )}
         <Field label={f.refund ? "What you spent" : "Budget"}><Lines lines={f.lines} onChange={(lines) => setF({ ...f, lines })} /></Field>
         {!f.refund && (
           <Field label="When is it needed?">
@@ -189,6 +213,9 @@ function FundDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const [pay, setPay] = useState("");
   const [editing, setEditing] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const [toEvent, setToEvent] = useState("");
+  const [passing, setPassing] = useState(false);
   const f = state.funds.find((x) => x.id === id)!;
   if (!access || !me) return null;
   const by = state.people.find((p) => p.id === f.byId);
@@ -203,13 +230,24 @@ function FundDetail({ id, onClose }: { id: string; onClose: () => void }) {
   };
   const doAct = (a: FundAction) => {
     if ((a === "return" || a === "returnReport" || a === "decline") && !note.trim()) return toast("Add a note saying why");
+    // The head of department: to church finance, or to an event committee
+    if (a === "headFinance") { const to = firstStage(state); return step({ stage: to, returnedFrom: undefined, delegatedToId: undefined }, to === "pastor" ? "Approved by the head and sent to the pastor" : "Approved by the head and sent to church finance", `approved ${f.title} as head of department`); }
+    if (a === "headCommittee") {
+      const ev = state.events.find((e) => e.id === (f.eventId ?? toEvent));
+      if (!ev) { setChoosing(true); return; }
+      setChoosing(false);
+      return step({ stage: "committee", eventId: ev.id, returnedFrom: undefined, delegatedToId: undefined }, `Approved by the head and sent to the ${ev.title} committee`, `sent ${f.title} to the ${ev.title} committee`);
+    }
+    if (a === "delegate") { setPassing(true); return; }
+    if (a === "return" && f.stage === "department") return step({ stage: "returned", returnedFrom: "department", delegatedToId: undefined }, "Sent back by the head of department", `sent back ${f.title}`);
+    if (a === "decline" && f.stage === "department") return step({ stage: "declined", delegatedToId: undefined }, "Declined by the head of department", `declined ${f.title}`);
     if (a === "forward") return step({ stage: "pastor" }, "Sent to the pastor", `sent ${f.title} to the pastor`);
     if (a === "approve") return step({ stage: "approved" }, "Approved", `approved ${f.title}`);
     // Event budgets sent back by finance or the Lead Pastor go to the committee leadership first
     if (a === "return" && f.eventId && !f.refund) return step({ stage: "committee", returnedFrom: f.stage, returnedTo: "committee" }, f.stage === "pastor" ? "Sent back to the committee by the Lead Pastor" : "Sent back to the committee by finance", `sent ${f.title} back to the event committee`);
     if (a === "return") return step({ stage: "returned", returnedFrom: f.stage }, "Sent back", `sent back ${f.title}`);
-    if (a === "committeeReturn") { if (!note.trim()) return toast("Add a note saying what needs fixing"); return step({ stage: "returned", returnedFrom: "committee", returnedTo: "initiator" }, "Sent back by the committee", `sent ${f.title} back to ${by ? fullName(by) : "the person who raised it"}`); }
-    if (a === "committeeApprove") { const to = firstStage(state); return step({ stage: to, returnedFrom: undefined, returnedTo: undefined }, f.returnedTo === "committee" ? (to === "pastor" ? "Clarified by the committee and sent to the pastor" : "Clarified by the committee and sent again to finance") : to === "pastor" ? "Approved by the committee and sent to the pastor" : "Approved by the committee and sent to church finance", `approved ${f.title} at committee level`); }
+    if (a === "committeeReturn") { if (!note.trim()) return toast("Add a note saying what needs fixing"); return step({ stage: "returned", returnedFrom: "committee", returnedTo: "initiator", delegatedToId: undefined }, "Sent back by the committee", `sent ${f.title} back to ${by ? fullName(by) : "the person who raised it"}`); }
+    if (a === "committeeApprove") { const to = firstStage(state); return step({ stage: to, returnedFrom: undefined, returnedTo: undefined, delegatedToId: undefined }, f.returnedTo === "committee" ? (to === "pastor" ? "Clarified by the committee and sent to the pastor" : "Clarified by the committee and sent again to finance") : to === "pastor" ? "Approved by the committee and sent to the pastor" : "Approved by the committee and sent to church finance", `approved ${f.title} at committee level`); }
     if (a === "decline") return step({ stage: "declined" }, "Declined", `declined ${f.title}`);
     if (a === "acceptReport") return step({ stage: "closed", report: { ...f.report!, reviewedById: me.id, reviewedAt: now() } }, "Report accepted", `accepted the report for ${f.title}`);
     if (a === "returnReport") return step({ report: undefined }, "Report sent back", `sent back the report for ${f.title}`);
@@ -228,6 +266,9 @@ function FundDetail({ id, onClose }: { id: string; onClose: () => void }) {
     forward: ["Send to the pastor", <ArrowRight key="a" size={15} />], approve: ["Approve", <Check key="b" size={15} />], return: ["Send back", <CornerUpLeft key="c" size={15} />],
     decline: ["Decline", <X key="d" size={15} />],
     committeeApprove: [f.returnedTo === "committee" ? "Send to finance again" : "Approve and send to finance", <ArrowRight key="h" size={15} />],
+    headFinance: [firstStage(state) === "pastor" ? "Approve and send to the pastor" : "Approve and send to church finance", <ArrowRight key="j" size={15} />],
+    headCommittee: [f.eventId ? "Approve and send to the event committee" : "Send to an event committee", <ArrowRight key="k" size={15} />],
+    delegate: ["Pass to someone to decide", <ArrowRight key="l" size={15} />],
     committeeReturn: [f.returnedTo === "committee" ? "Pass back to the person who raised it" : "Send back to the person who raised it", <CornerUpLeft key="i" size={15} />], pay: ["Record payment", <Banknote key="e" size={15} />], acceptReport: ["Accept report", <Check key="f" size={15} />], returnReport: ["Send report back", <CornerUpLeft key="g" size={15} />],
   };
   return (
@@ -239,6 +280,13 @@ function FundDetail({ id, onClose }: { id: string; onClose: () => void }) {
       {parent && <p className="mb-3 rounded-xl bg-brand-soft px-3 py-2 text-[13.5px]">Part of <b>{parent.title}</b>, which the committee sent on as one request.</p>}
       {f.purpose && <p className="mb-4 whitespace-pre-line text-[14.5px] text-ink-soft">{f.purpose}</p>}
       {(f.neededBy || f.timeline) && <p className="mb-4 text-[13.5px]"><b>Needed:</b> {f.neededBy ? shortDate(f.neededBy) : f.timeline}</p>}
+      {!!f.equipment?.length && (
+        <div className="mb-4 rounded-2xl bg-page p-4 ring-1 ring-line">
+          <p className="mb-2 text-[13.5px] font-semibold">Equipment{f.equipmentPurpose ? `: ${PURPOSES.find((x) => x.k === f.equipmentPurpose)?.label.toLowerCase()}` : ""}</p>
+          <ul className="space-y-1.5 text-[14px]">{f.equipment.map((x) => <li key={x.id}><b className="font-medium">{x.name}{(x.quantity ?? 1) > 1 ? ` × ${x.quantity}` : ""}</b> <span className="text-muted">{[x.model, x.serial, x.condition, x.location].filter(Boolean).join(" · ")}</span></li>)}</ul>
+          <p className="mt-2 text-[12px] text-muted">As recorded when the request was sent.</p>
+        </div>
+      )}
       <LinesTable lines={f.lines} title="Budget" />
       {kids.length > 0 && <div className="mt-4 space-y-3"><p className="text-sm font-semibold">By department</p>{kids.map((k) => <LinesTable key={k.id} lines={k.lines} title={state.groups.find((g) => g.id === k.groupId)?.name ?? k.title} />)}</div>}
       <div className="mt-3 flex justify-between rounded-xl bg-page px-4 py-3 font-semibold"><span>Total</span><span className="num">{money(total)}</span></div>
@@ -249,13 +297,21 @@ function FundDetail({ id, onClose }: { id: string; onClose: () => void }) {
         <div className="mt-5 space-y-2 rounded-2xl bg-page p-4 ring-1 ring-line">
           {acts.includes("pay") && <Field label="Amount paid now" hint="Leave empty to pay it all. Part payments are fine."><input className={inputCls} type="number" inputMode="numeric" value={pay} onChange={(e) => setPay(e.target.value)} placeholder={String(total - paid)} /></Field>}
           <textarea className={cx(inputCls, "min-h-16")} value={note} onChange={(e) => setNote(e.target.value)} placeholder="A note (needed when sending back or declining)" />
-          <div className="flex flex-wrap gap-2">{acts.map((a) => <Button key={a} variant={a === "approve" || a === "pay" || a === "forward" || a === "acceptReport" ? "primary" : "secondary"} onClick={() => doAct(a)}>{actLabel[a][1]} {actLabel[a][0]}</Button>)}</div>
+          <div className="flex flex-wrap gap-2">{acts.map((a) => <Button key={a} variant={a === "approve" || a === "headFinance" || a === "pay" || a === "forward" || a === "acceptReport" ? "primary" : "secondary"} onClick={() => doAct(a)}>{actLabel[a][1]} {actLabel[a][0]}</Button>)}</div>
+          {choosing && (
+            <div className="flex flex-wrap gap-2 rounded-2xl bg-surface p-3 ring-1 ring-line">
+              <select aria-label="Event" className={cx(inputCls, "min-w-[12rem] flex-1")} value={toEvent} onChange={(e) => setToEvent(e.target.value)}><option value="">Choose the event</option>{state.events.filter((e) => Date.parse(e.end) > Date.now()).map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}</select>
+              <Button variant="primary" disabled={!toEvent} onClick={() => doAct("headCommittee")}>Send</Button>
+            </div>
+          )}
+          {acts.includes("delegate") && <p className="text-[13px] text-ink-soft">{f.stage === "department" ? "This department has no head" : "This event's committee has no one to review it"}, so it came to you. Decide it, or pass it to the right person{f.delegatedToId ? ` (now with ${fullName(state.people.find((p) => p.id === f.delegatedToId))})` : ""}.</p>}
         </div>
       )}
       {f.byId === me.id && f.stage === "returned" && <Button variant="primary" className="mt-4" onClick={() => setEditing(true)}>Fix and send again</Button>}
       {f.byId === me.id && f.stage === "paid" && !f.report && !f.refund && <Button variant="primary" className="mt-4" onClick={() => setReporting(true)}><Receipt size={15} /> Send spending report</Button>}
 
       <div className="mt-6"><p className="mb-2 text-sm font-semibold">What happened</p><ol className="space-y-2 border-l-2 border-line pl-4">{f.history.map((h, i) => { const p = state.people.find((x) => x.id === h.byId); return <li key={i} className="text-[13.5px]"><b>{h.action}</b> <span className="text-muted">· {p ? fullName(p) : ""} · {ago(h.at)}</span>{h.note && <span className="block text-ink-soft">“{h.note}”</span>}</li>; })}</ol></div>
+      {passing && <PickPerson title="Who should decide it?" exclude={[f.byId]} onClose={() => setPassing(false)} onPick={(p) => { setPassing(false); step({ delegatedToId: p.id }, `Passed to ${p.name} to decide`, `passed ${f.title} to ${p.name}`); }} />}
       {editing && <FundForm initial={{}} edit={f} onClose={() => setEditing(false)} />}
       {reporting && <ReportForm f={f} onClose={() => setReporting(false)} />}
     </Sheet>

@@ -19,7 +19,11 @@ import { birthdayParts } from "@/lib/format";
 import { MEMBER_PARAM, REGISTER_PARAM, genderAnswer, isGenderQuestion, type MemberStatus } from "@/lib/event-join";
 import { digits } from "@/lib/format";
 import { ticketCanvas, saveCanvas, shareCanvas, type Format } from "@/lib/keepsake";
-import { daysOf, eventPath, happeningNow, isRequired, isShirtSize, joinName, lagosISO, peopleOf, regTypesOf, showsDropdown, themeOf } from "@/lib/events";
+import { daysOf, happeningNow, isRequired, isShirtSize, joinName, lagosISO, peopleOf, placeholderFor, regTypesOf, showsDropdown, themeOf } from "@/lib/events";
+import { shareLinkFor } from "@/lib/invite-link";
+import type { InviteFace } from "@/lib/invites";
+import { FaceFrame } from "./face-card";
+import { PHONE_EXAMPLE, PHONE_HINT } from "@/lib/phone";
 import { shareImage } from "@/lib/share-image";
 import { saveBlob } from "@/lib/download";
 import type { ChurchEvent, ChurchProfile, EventPerson, EventQuestion, RegType } from "@/lib/types";
@@ -31,7 +35,11 @@ export type Attendee = { firstName?: string; lastName?: string; name: string;
   email?: string; answers: Record<string, string> };
 export type RegInput = Attendee & { type: RegType; days: string[]; guests: number; others: Attendee[];
   /** Ticket category chosen, and the private link's token if it came from one. */ category?: string; categoryToken?: string;
-  /** Registering at the venue (with its check-in code). */ venueCode?: string };
+  /** Registering at the venue (with its check-in code). */ venueCode?: string;
+  /** The invite name in the link they came with. */ inviteCode?: string;
+  /** Who they typed as their inviter. Matched after they submit, never while typing. */ invitedBy?: string };
+/** Whose invite link the person came with. */
+export type Inviter = { code: string } & InviteFace;
 export type RegTicket = { name: string; ticket: string; status: "confirmed" | "waitlist" | "pending" | "already"; category?: string };
 export type RegResult = { status: RegTicket["status"]; ticket: string; tickets?: RegTicket[] };
 type ChurchInfo = { name: string; slug: string; profile?: Partial<ChurchProfile> };
@@ -87,13 +95,19 @@ export const EV_CSS = `
  * in the organiser's colours. Core sections always show; optional ones only when filled in.
  * Register opens the full-screen registration page; on phones the Register button stays pinned to the bottom.
  */
-export function EventLanding({ e, church, registered, recent = [], onRegister, onFeedback, member, preview }: {
+export function EventLanding({ e, church, registered, recent = [], onRegister, onFeedback, member, preview, inviter, mine, onShared }: {
   e: ChurchEvent; church: ChurchInfo; registered: number; recent?: string[];
   onRegister: (r: RegInput) => Promise<RegResult>; onFeedback?: (ticket: string, answers: Record<string, string>) => Promise<void>;
   /** Members register with Google, which also joins them to the church. Off in the in-app preview. */
   member?: MemberFlow; preview?: boolean;
+  /** The invite link they came with, and the signed-in person's own (with pictures, when they share them). */
+  inviter?: Inviter | null; mine?: Inviter | null;
+  /** They've just shared the link from this page. */ onShared?: () => void;
 }) {
   usePublicTheme(church.profile);
+  const myCode = mine?.code;
+  /** Whose link is shared from this page: theirs, else the one they came with. */
+  const sharer = mine ?? inviter ?? null;
   const churchColor = church.profile?.color ?? "#4f46e5";
   const col = colorsOf(e, churchColor);
   const look = lookOf(e);
@@ -103,7 +117,8 @@ export function EventLanding({ e, church, registered, recent = [], onRegister, o
   const [regOpen, setRegOpen] = useState(false);
   const [catToken, setCatToken] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
-  useEffect(() => { setUrl(`${location.origin}${eventPath(church.slug, e)}`); }, [church.slug, e]);
+  // Signed in: their own invite link. Not signed in: the link they came with.
+  useEffect(() => { setUrl(shareLinkFor({ place: "event", church: church.slug, event: e.slug, myCode, cameWith: inviter?.code, origin: location.origin })); }, [church.slug, e, myCode, inviter?.code]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
   // Back from Google, from Home's "Register now", a private category link or #register: open the registration page
   useEffect(() => {
@@ -174,6 +189,7 @@ export function EventLanding({ e, church, registered, recent = [], onRegister, o
 
       {live && !ended && <LiveBar e={e} live={live} people={people} />}
 
+      {inviter?.photo && <InvitedBy by={inviter} e={e} look={look} onRegister={showReg ? openReg : undefined} />}
       {look === "editorial" ? <EditorialHero e={e} church={church} registered={registered} recent={recent} {...reg} />
         : look === "bold" ? <BoldHero e={e} church={church} registered={registered} recent={recent} {...reg} />
         : <CinematicHero e={e} church={church} registered={registered} recent={recent} {...reg} />}
@@ -200,8 +216,8 @@ export function EventLanding({ e, church, registered, recent = [], onRegister, o
       </main>
 
       <Invitation e={e} H={H} {...reg} />
-      {filled("share") && url && <div className="mx-auto max-w-[1240px] px-5 pt-20 md:px-10"><ShareBlock e={e} church={church} url={url} share={share} H={H} /></div>}
-      <Footer e={e} church={church} url={url} share={share} nav={nav} />
+      {filled("share") && url && <div className="mx-auto max-w-[1240px] px-5 pt-20 md:px-10"><ShareBlock e={e} church={church} url={url} share={share} H={H} face={sharer} onShared={onShared} /></div>}
+      <Footer e={e} church={church} url={url} share={share} nav={nav} onShared={onShared} />
 
       {showReg && !regOpen && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--ev-line)] p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden" style={{ background: `color-mix(in oklab, ${col.bg} 88%, transparent)` }}>
@@ -213,7 +229,7 @@ export function EventLanding({ e, church, registered, recent = [], onRegister, o
 
       {regOpen && (
         <RegisterScreen e={e} church={church} url={url} H={H} onClose={closeReg}>
-          {regOn ? <RegisterPanel e={e} church={church} url={url} closed={closed} full={full} onRegister={onRegister} member={preview ? undefined : member} H={H} catToken={catToken} />
+          {regOn ? <RegisterPanel e={e} church={church} url={url} closed={closed} full={full} onRegister={onRegister} member={preview ? undefined : member} H={H} catToken={catToken} inviter={inviter} myCode={myCode} />
             : <div className={cx(card, "p-6 text-center")}><p className={cx(H, "text-[22px]")}>No registration needed</p><p className="mt-1 text-[14px] text-[var(--ev-muted)]">Just come. Everyone is welcome.</p></div>}
         </RegisterScreen>
       )}
@@ -877,7 +893,7 @@ function Invitation({ e, H, closed, regOn, label, onRegister }: { e: ChurchEvent
   );
 }
 
-function Footer({ e, church, url, share, nav }: { e: ChurchEvent; church: ChurchInfo; url: string; share: string; nav: { id: string; label: string }[] }) {
+function Footer({ e, church, url, share, nav, onShared }: { e: ChurchEvent; church: ChurchInfo; url: string; share: string; onShared?: () => void; nav: { id: string; label: string }[] }) {
   const c = e.contact;
   const wa = c?.whatsapp ? digits(c.whatsapp).replace(/^0/, "234") : undefined;
   const p = church.profile;
@@ -899,7 +915,7 @@ function Footer({ e, church, url, share, nav }: { e: ChurchEvent; church: Church
             {wa && <li><a href={`https://wa.me/${wa}?text=${encodeURIComponent(`Hello, I have a question about ${e.title}.`)}`} target="_blank" rel="noreferrer" className="ev-ul inline-flex items-center gap-2"><WhatsAppIcon size={14} /> WhatsApp</a></li>}
             {c?.email && <li><a href={`mailto:${c.email}`} className="ev-ul inline-flex items-center gap-2"><Mail size={14} /> {c.email}</a></li>}
             {url && <li><button type="button" onClick={() => icsFile(e, church.name, url)} className="ev-ul inline-flex items-center gap-2"><CalendarPlus size={14} /> Add to calendar</button></li>}
-            {(!e.page || e.page.share === false) && url && <li><a href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noreferrer" className="ev-ul inline-flex items-center gap-2"><Share2 size={14} /> Invite a friend</a></li>}
+            {(!e.page || e.page.share === false) && url && <li><a onClick={onShared} href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noreferrer" className="ev-ul inline-flex items-center gap-2"><Share2 size={14} /> Invite a friend</a></li>}
           </ul>
         </div>
       </div>
@@ -1027,8 +1043,24 @@ function ExtraSection({ x, H }: { x: NonNullable<NonNullable<ChurchEvent["page"]
   );
 }
 
+/** The inviter's picture near the top of their invite link: "Tunde is inviting you". */
+function InvitedBy({ by, e, look, onRegister }: { by: Inviter; e: ChurchEvent; look: ReturnType<typeof lookOf>; onRegister?: () => void }) {
+  return (
+    <div className="relative z-10 mx-auto max-w-[1240px] px-5 py-5 md:px-10 md:py-7">
+      <div className={cx("flex items-center gap-4 p-3.5 pr-5 backdrop-blur-xl", look === "editorial" ? "border-y border-[var(--ev-line)]" : "rounded-[28px] ring-1 ring-[var(--ev-line)]")} style={{ background: look === "editorial" ? undefined : "color-mix(in oklab, var(--ev-card) 78%, transparent)", color: look === "editorial" ? undefined : "var(--ev-card-fg)" }}>
+        <FaceFrame photo={by.photo!} frame={by.frame} size={72} ring="var(--ev-accent)" />
+        <span className="min-w-0 flex-1">
+          <b className={cx("block truncate text-[19px] leading-tight md:text-[22px]", look === "editorial" ? "ev-s" : "font-bold tracking-tight")}>{by.name}</b>
+          <span className="block text-[14px] text-[var(--ev-muted)] md:text-[15px]">is inviting you to {e.title}</span>
+        </span>
+        {onRegister && <button type="button" onClick={onRegister} className="ev-btn hidden shrink-0 rounded-full bg-[var(--ev-accent)] px-5 py-2.5 text-[14.5px] font-semibold text-[var(--ev-on-accent)] sm:block">Say yes</button>}
+      </div>
+    </div>
+  );
+}
+
 /** "Know someone who should be here?" */
-function ShareBlock({ e, church, url, share, H }: { e: ChurchEvent; church: ChurchInfo; url: string; share: string; H: string }) {
+function ShareBlock({ e, church, url, share, H, face, onShared }: { e: ChurchEvent; church: ChurchInfo; url: string; share: string; H: string; face?: InviteFace | null; onShared?: () => void }) {
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   return (
@@ -1039,9 +1071,9 @@ function ShareBlock({ e, church, url, share, H }: { e: ChurchEvent; church: Chur
         <p className="mt-1 text-[15px] text-[var(--ev-muted)]">Send them the link. It takes a second.</p>
       </div>
       <div className="flex flex-wrap justify-center gap-2">
-        <a href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#25d366] px-4 py-2.5 text-[14.5px] font-semibold text-white"><WhatsAppIcon size={17} /> WhatsApp</a>
-        <button type="button" onClick={() => { void copyText(url, "Copy the event link").then((ok) => { if (ok) { setCopied(true); setTimeout(() => setCopied(false), 1800); } }); }} className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[14.5px] font-semibold ring-1 ring-[var(--ev-line)]">{copied ? <><Check size={16} /> Copied</> : <><Copy size={16} /> Copy link</>}</button>
-        <button type="button" disabled={busy} onClick={async () => { setBusy(true); try { await savePicture(await shareImage(e, { name: church.name, color: church.profile?.color, logo: church.profile?.logo }, url), `${e.slug}-share.png`, { title: e.title, text: share }); } catch { alert("Couldn't make the picture. Try again."); } setBusy(false); }} className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[14.5px] font-semibold ring-1 ring-[var(--ev-line)]"><ImageIcon size={16} /> {busy ? "Making…" : "Picture"}</button>
+        <a onClick={onShared} href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#25d366] px-4 py-2.5 text-[14.5px] font-semibold text-white"><WhatsAppIcon size={17} /> WhatsApp</a>
+        <button type="button" onClick={() => { onShared?.(); void copyText(url, "Copy the event link").then((ok) => { if (ok) { setCopied(true); setTimeout(() => setCopied(false), 1800); } }); }} className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[14.5px] font-semibold ring-1 ring-[var(--ev-line)]">{copied ? <><Check size={16} /> Copied</> : <><Copy size={16} /> Copy link</>}</button>
+        <button type="button" disabled={busy} onClick={async () => { onShared?.(); setBusy(true); try { await savePicture(await shareImage(e, { name: church.name, color: church.profile?.color, logo: church.profile?.logo }, url, "story", undefined, face), `${e.slug}-share.png`, { title: e.title, text: share }); } catch { alert("Couldn't make the picture. Try again."); } setBusy(false); }} className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[14.5px] font-semibold ring-1 ring-[var(--ev-line)]"><ImageIcon size={16} /> {busy ? "Making…" : "Picture"}</button>
       </div>
     </section>
   );
@@ -1093,7 +1125,7 @@ function QuestionInput({ q, value, onChange, required }: { q: EventQuestion; val
   const on = (o: string) => (q.type === "multi" ? (value ? value.split(" | ") : []).includes(o) : value === o);
   return (
     <div>
-      <span className="mb-1.5 block text-[14px] font-medium">{q.label}{!required && <span className="font-normal text-[var(--ev-muted)]"> (optional)</span>}</span>
+      <span className="mb-1.5 block text-[14px] font-medium">{q.label}{q.type === "phone" && <span className="font-normal text-[var(--ev-muted)]"> ({PHONE_HINT})</span>}{!required && <span className="font-normal text-[var(--ev-muted)]"> (optional)</span>}</span>
       {q.help && <span className="-mt-1 mb-1.5 block text-[12.5px] text-[var(--ev-muted)]">{q.help}</span>}
       {showsDropdown(q) ? (
         <ChoiceMenu label={q.label} options={opts} value={opts.includes(value) ? value : ""} onChange={onChange} placeholder={isShirtSize(q.label) ? "Choose a size" : "Choose one"} />
@@ -1105,8 +1137,8 @@ function QuestionInput({ q, value, onChange, required }: { q: EventQuestion; val
             </button>
           ))}
         </div>
-      ) : q.type === "long" ? <textarea rows={3} className={field} value={value} onChange={(x) => onChange(x.target.value)} />
-        : <input className={field} value={value} onChange={(x) => onChange(x.target.value)} type={q.type === "date" ? "date" : q.type === "email" ? "email" : "text"} inputMode={q.type === "number" ? "numeric" : q.type === "phone" ? "tel" : undefined} />}
+      ) : q.type === "long" ? <textarea rows={3} className={field} value={value} onChange={(x) => onChange(x.target.value)} placeholder={placeholderFor(q)} aria-label={q.label} />
+        : <input className={field} value={value} onChange={(x) => onChange(x.target.value)} placeholder={placeholderFor(q)} aria-label={q.label} type={q.type === "date" ? "date" : q.type === "email" ? "email" : "text"} inputMode={q.type === "number" ? "numeric" : q.type === "phone" ? "tel" : undefined} />}
     </div>
   );
 }
@@ -1140,9 +1172,10 @@ type Step = "who" | "google" | "checking" | "you" | "done";
  * The form holds the ticket type (if the event has categories), "How will you be attending?" (when both are offered),
  * the event's questions and the accommodation link.
  */
-export function RegisterPanel({ e, church, url, closed, full, onRegister, member, H, catToken, checkedIn, venueCode }: { e: ChurchEvent; church: ChurchInfo; url: string; closed: boolean; full: boolean; onRegister: (r: RegInput) => Promise<RegResult>; member?: MemberFlow; H: string; catToken?: string | null;
+export function RegisterPanel({ e, church, url, closed, full, onRegister, member, H, catToken, checkedIn, venueCode, inviter, myCode }: { e: ChurchEvent; church: ChurchInfo; url: string; closed: boolean; full: boolean; onRegister: (r: RegInput) => Promise<RegResult>; member?: MemberFlow; H: string; catToken?: string | null;
   /** At the venue: registering also checks them in. */ checkedIn?: boolean;
-  /** The venue's check-in code: lets people register on the day after online registration closes. */ venueCode?: string }) {
+  /** The venue's check-in code: lets people register on the day after online registration closes. */ venueCode?: string;
+  /** Whose link they came with: their name is the last field, locked. */ inviter?: Inviter | null; myCode?: string | null }) {
   const offered = (() => { const t = regTypesOf(e).filter((x) => x !== "group"); return t.length ? t : (["individual"] as RegType[]); })();
   const both = offered.includes("individual") && offered.includes("online");
   const cats = categoriesFor(e, catToken);
@@ -1163,6 +1196,9 @@ export function RegisterPanel({ e, church, url, closed, full, onRegister, member
   const [choosing, setChoosing] = useState(false);
   const [mine, setMine] = useState<RegTicket[]>([]);
   const [last, setLast] = useState<RegResult["status"] | null>(null);
+  const [invitedBy, setInvitedBy] = useState("");
+  // Their own link doesn't count for themselves
+  const lockedInviter = inviter && !(asMember && myCode === inviter.code) ? inviter : null;
   const topRef = useRef<HTMLDivElement>(null);
   const go = (s: Step) => { setErr(""); setStep(s); topRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); };
   const churchShort = church.name.split(/[,(]/)[0].trim();
@@ -1218,7 +1254,8 @@ export function RegisterPanel({ e, church, url, closed, full, onRegister, member
     const firstName = me.firstName!.trim(), lastName = me.lastName!.trim(), name = joinName(firstName, lastName);
     const answers = genderQ && gender ? { ...me.answers, [genderQ.id]: genderAnswer(genderQ, gender) } : me.answers;
     const input: RegInput = { ...me, answers, firstName, lastName, name, altPhone: me.altPhone?.trim() || undefined, email: (lockedEmail || me.email!).trim(), type: type as RegType, days: pickDays, guests: 0, others: [],
-      category: cat || undefined, categoryToken: chosen?.private ? catToken ?? undefined : undefined, venueCode: venueCode || undefined };
+      category: cat || undefined, categoryToken: chosen?.private ? catToken ?? undefined : undefined, venueCode: venueCode || undefined,
+      inviteCode: lockedInviter?.code, invitedBy: lockedInviter ? undefined : invitedBy.trim() || undefined };
     try {
       const r = asMember && member ? await member.register({ ...input, gender: gender as "M" | "F", birthday }) : await onRegister(input);
       const got = r.tickets?.length ? r.tickets : [{ name, ticket: r.ticket, status: r.status, category: cat || undefined }];
@@ -1334,6 +1371,15 @@ export function RegisterPanel({ e, church, url, closed, full, onRegister, member
               ); })}</div>
             </div>
           )}
+          {lockedInviter ? (
+            <label className="block"><span className="mb-1.5 block text-[14px] font-medium">Invited by</span>
+              <span className="relative block">{lockedInviter.photo && <span className="absolute left-2.5 top-1/2 -translate-y-1/2"><FaceFrame photo={lockedInviter.photo} frame={lockedInviter.frame} size={32} /></span>}<input className={cx(field, "cursor-not-allowed pr-10 opacity-80", lockedInviter.photo && "pl-13")} value={lockedInviter.name} readOnly aria-readonly="true" tabIndex={-1} /><Lock size={15} className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-[var(--ev-muted)]" /></span>
+            </label>
+          ) : (
+            <label className="block"><span className="mb-1.5 block text-[14px] font-medium">Who invited you? <span className="font-normal text-[var(--ev-muted)]">(first name and last name) (optional)</span></span>
+              <input className={field} type="text" name="event-inviter" value={invitedBy} onChange={(x) => setInvitedBy(x.target.value)} placeholder="Chucks Adeyemi" autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={80} />
+            </label>
+          )}
           {e.accommodationUrl && (
             <a href={e.accommodationUrl} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-xl px-3.5 py-3 text-[14.5px] ring-1 ring-[var(--ev-line)]"><BedDouble size={17} className="text-[var(--ev-icon)]" /> Need accommodation? <b className="text-[var(--ev-icon)]">Click here</b></a>
           )}
@@ -1375,17 +1421,17 @@ function AttendeeFields({ a, set, questions, requirePhone, emailLocked, afterEma
   return (
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block"><span className="mb-1.5 block text-[14px] font-medium">First name</span><input className={field} value={a.firstName ?? ""} onChange={(x) => set({ ...a, firstName: x.target.value, name: joinName(x.target.value, a.lastName) })} autoComplete={requirePhone ? "given-name" : "off"} /></label>
-        <label className="block"><span className="mb-1.5 block text-[14px] font-medium">Last name</span><input className={field} value={a.lastName ?? ""} onChange={(x) => set({ ...a, lastName: x.target.value, name: joinName(a.firstName, x.target.value) })} autoComplete={requirePhone ? "family-name" : "off"} /></label>
+        <label className="block"><span className="mb-1.5 block text-[14px] font-medium">First name</span><input className={field} value={a.firstName ?? ""} onChange={(x) => set({ ...a, firstName: x.target.value, name: joinName(x.target.value, a.lastName) })} placeholder="Ada" autoComplete={requirePhone ? "given-name" : "off"} /></label>
+        <label className="block"><span className="mb-1.5 block text-[14px] font-medium">Last name</span><input className={field} value={a.lastName ?? ""} onChange={(x) => set({ ...a, lastName: x.target.value, name: joinName(a.firstName, x.target.value) })} placeholder="Obi" autoComplete={requirePhone ? "family-name" : "off"} /></label>
       </div>
       <div className="grid gap-3">
-        <label className="block"><span className="mb-1.5 block text-[14px] font-medium">Phone number <span className="font-normal text-[var(--ev-muted)]">(your WhatsApp number)</span>{!requirePhone && <span className="font-normal text-[var(--ev-muted)]"> (optional)</span>}</span><input className={field} inputMode="tel" value={a.phone} onChange={(x) => set({ ...a, phone: x.target.value })} autoComplete={requirePhone ? "tel" : "off"} /></label>
-        <label className="block"><span className="mb-1.5 block text-[14px] font-medium">Alternative number <span className="font-normal text-[var(--ev-muted)]">(optional - your hotline or call number)</span></span><input className={field} inputMode="tel" value={a.altPhone ?? ""} onChange={(x) => set({ ...a, altPhone: x.target.value })} autoComplete="off" /></label>
+        <label className="block"><span className="mb-1.5 block text-[14px] font-medium">Phone number <span className="font-normal text-[var(--ev-muted)]">(your WhatsApp number, {PHONE_HINT})</span>{!requirePhone && <span className="font-normal text-[var(--ev-muted)]"> (optional)</span>}</span><input className={field} inputMode="tel" value={a.phone} onChange={(x) => set({ ...a, phone: x.target.value })} placeholder={PHONE_EXAMPLE} autoComplete={requirePhone ? "tel" : "off"} /></label>
+        <label className="block"><span className="mb-1.5 block text-[14px] font-medium">Alternative number <span className="font-normal text-[var(--ev-muted)]">(optional, your hotline or call number, {PHONE_HINT})</span></span><input className={field} inputMode="tel" value={a.altPhone ?? ""} onChange={(x) => set({ ...a, altPhone: x.target.value })} placeholder={PHONE_EXAMPLE} autoComplete="off" /></label>
         {emailLocked !== undefined ? (
           <label className="block"><span className="mb-1.5 block text-[14px] font-medium">Email <span className="font-normal text-[var(--ev-muted)]">(from your Google account)</span></span>
             <span className="relative block"><input className={cx(field, "cursor-not-allowed pr-10 opacity-80")} type="email" value={emailLocked} readOnly aria-readonly="true" tabIndex={-1} /><Lock size={15} className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-[var(--ev-muted)]" /></span>
           </label>
-        ) : <label className="block"><span className="mb-1.5 block text-[14px] font-medium">Email</span><input className={field} type="email" value={a.email} onChange={(x) => set({ ...a, email: x.target.value })} autoComplete={requirePhone ? "email" : "off"} /></label>}
+        ) : <label className="block"><span className="mb-1.5 block text-[14px] font-medium">Email</span><input className={field} type="email" value={a.email} onChange={(x) => set({ ...a, email: x.target.value })} placeholder="you@email.com" autoComplete={requirePhone ? "email" : "off"} /></label>}
         {afterEmail}
       </div>
       {questions.map((q) => <QuestionInput key={q.id} q={q} required={isRequired(q)} value={a.answers[q.id] ?? ""} onChange={(v) => set({ ...a, answers: { ...a.answers, [q.id]: v } })} />)}

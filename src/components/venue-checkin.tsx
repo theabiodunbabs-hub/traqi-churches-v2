@@ -9,7 +9,8 @@ import { Confetti, cx } from "./ui";
 import { usePublicTheme } from "./theme";
 import { EV_CSS, RegisterPanel, TicketCard, eventVars, evCard, whenLine, type MemberFlow, type RegInput, type RegResult, type RegTicket } from "./event-landing";
 import { useDemoRegister } from "./event-page";
-import { useMemberFlow } from "./public-event";
+import { useMemberFlow, useMyInvite } from "./public-event";
+import { shareLinkFor } from "@/lib/invite-link";
 import { codeOk, headline, lookOf, maskName } from "@/lib/event-page";
 import { digits, todayLagos } from "@/lib/format";
 import type { ChurchEvent, ChurchProfile } from "@/lib/types";
@@ -48,6 +49,7 @@ export function VenueCheckin({ church, event }: { church: string; event: string 
   const demoE = state.events.find((x) => x.slug === event && x.status === "published");
   const data: Info | null | undefined = mode === "live" ? info : demoE ? { church: { name: state.church.name, slug: state.church.slug, profile: state.church.profile ?? {} }, event: demoE } : null;
   usePublicTheme(data?.church.profile);
+  const [mine] = useMyInvite(church, event);
   const baseMember = useMemberFlow(church, event, `/${church}/${event}/here?k=${encodeURIComponent(code)}&member=1`);
 
   // Demo: the code is checked here, as the database does it live
@@ -125,7 +127,7 @@ export function VenueCheckin({ church, event }: { church: string; event: string 
   const m = headline(e);
   const pic = m.kind === "carousel" ? m.slides[0] : m.kind === "video" ? m.poster : m.src;
   const H = "ev-d";
-  const url = typeof window !== "undefined" ? `${location.origin}/${c.slug}/${e.slug}` : "";
+  const url = typeof window !== "undefined" ? shareLinkFor({ place: "ticket", church: c.slug, event: e.slug, myCode: mine?.code, origin: location.origin }) : "";
   const first = (n: string) => n.split(" ")[0];
 
   return (
@@ -163,9 +165,9 @@ export function VenueCheckin({ church, event }: { church: string; event: string 
         {step === "who" && (
           <div className={cx(evCard, "space-y-4 p-5 md:p-6")}>
             <p className={cx(H, "text-[22px] font-semibold")}>Welcome! Let&apos;s check you in.</p>
-            <label className="block"><span className="mb-1.5 block text-[14px] font-medium">Your phone number or email</span>
+            <label className="block"><span className="mb-1.5 block text-[14px] font-medium">Your phone number (include country code) or email</span>
               <input autoFocus className="w-full rounded-xl bg-[var(--ev-page)] px-3.5 py-3 text-[16px] text-[var(--ev-fg)] ring-1 ring-[var(--ev-line)] outline-none focus:ring-2 focus:ring-[var(--ev-accent)]" inputMode="email" autoComplete="email"
-                value={who} onChange={(x) => { setWho(x.target.value); setErr(""); }} onKeyDown={(x) => { if (x.key === "Enter") void find(); }} placeholder="0803 123 4567 or you@email.com" />
+                value={who} onChange={(x) => { setWho(x.target.value); setErr(""); }} onKeyDown={(x) => { if (x.key === "Enter") void find(); }} placeholder="+234 803 123 4567 or you@email.com" />
             </label>
             {err && <p className="rounded-xl px-3 py-2 text-[14px] text-[#be123c]" style={{ background: "#ffe4e6" }} role="alert">{err}</p>}
             <button type="button" disabled={busy} onClick={() => void find()} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--ev-accent)] py-3.5 text-[16px] font-semibold text-[var(--ev-on-accent)] shadow-lg disabled:opacity-60">{busy ? "Looking…" : "Continue"} <ArrowRight size={17} /></button>
@@ -198,7 +200,7 @@ export function VenueCheckin({ church, event }: { church: string; event: string 
         {step === "register" && (
           <>
             <div className={cx(evCard, "flex items-center gap-3 p-4 text-[14px]")}><Check size={18} className="shrink-0 text-[var(--ev-icon)]" /> Register now and you&apos;ll be checked in at the same time.</div>
-            <RegisterPanel e={e} church={c} url={url} closed={false} full={false} onRegister={onRegister} member={member} H={H} checkedIn venueCode={code} />
+            <RegisterPanel e={e} church={c} url={url} closed={false} full={false} onRegister={onRegister} member={member} H={H} checkedIn venueCode={code} myCode={mine?.code} />
             {wasMember === false && <button type="button" onClick={() => setStep("who")} className="w-full p-2 text-center text-[14px] text-[var(--ev-muted)]">Already registered? Check in with your phone or email</button>}
           </>
         )}

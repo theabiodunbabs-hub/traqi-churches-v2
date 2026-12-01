@@ -9,6 +9,7 @@ import type {
 } from "./types";
 import { linesTotal, paidOf, spentOf, totalOf } from "./funds";
 import { digits } from "./format";
+import { inviteSummary } from "./invites";
 
 /** The parts of someone's access these rules need. */
 export type Who = { personId: string; isPastoral: boolean; isAdmin: boolean; isLead?: boolean; can?: (p: "events.manage") => boolean };
@@ -245,6 +246,7 @@ export function briefing(s: SeedState, e: ChurchEvent, now = Date.now()) {
     checkin: { expected: inPerson.length, in: checkedIn, notYet: inPerson.length - checkedIn, pct: inPerson.length ? checkedIn / inPerson.length : 0 },
     money, notes: { total: notes.length, open: notes.filter((n) => (n.status ?? "open") === "open").length },
     next: nextCommitteeMeeting(e, now),
+    invites: inviteSummary(s, e),
   };
 }
 export type Briefing = ReturnType<typeof briefing>;

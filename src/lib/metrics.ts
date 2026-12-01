@@ -24,7 +24,7 @@ export function escalation(s: SeedState, c: FollowCase): { level: 0 | 1 | 2 | 3;
   const h = hoursSince(c.createdAt);
   const dept = s.groups.find((g) => g.tags?.includes("followup") && g.memberIds.includes(c.assigneeId!)) ?? s.groups.find((g) => g.tags?.includes("followup"));
   if (h <= 48) return { level: 0, who: person(c.assigneeId), label: "" };
-  if (h <= 72) { const who = person(dept?.leaderIds[0]); return { level: 1, who, label: `Raised to ${who?.firstName ?? "the follow-up lead"}` }; }
+  if (h <= 72) { const who = person(dept?.leaderIds[0] ?? holdersOf(s, "admin")[0]); return { level: 1, who, label: `Raised to ${who?.firstName ?? "the follow-up lead"}` }; }
   if (h <= 96) { const who = person(dept?.overseerId); return { level: 2, who, label: `Raised to Pastor ${who?.firstName ?? ""}`.trim() }; }
   const who = person(holdersOf(s, "lead")[0]);
   return { level: 3, who, label: `Raised to the lead pastor` };
@@ -85,7 +85,10 @@ export function isFollowLead(s: SeedState, a: { personId: string }) {
   const g = s.groups.find((x) => x.tags?.includes("followup"));
   if (g && (g.leaderIds.includes(a.personId) || g.assistants?.some((x) => x.personId === a.personId && x.perms.includes("followup.assign")))) return true;
   const role = s.roles.find((r) => r.key === "followup");
-  return !!role && s.assignments.some((x) => x.personId === a.personId && x.roleId === role.id && !x.pending);
+  if (role && s.assignments.some((x) => x.personId === a.personId && x.roleId === role.id && !x.pending)) return true;
+  // No head and no follow-up lead: the admin stands in
+  const headed = !!g?.leaderIds.length || (!!role && s.assignments.some((x) => x.roleId === role.id && !x.pending));
+  return !headed && holdersOf(s, "admin").includes(a.personId);
 }
 /** Pastors step in only after 48 hours: nobody assigned, or no contact made yet. */
 export const pastorMayAssign = (c: { assigneeId?: string; createdAt: string; stage: string; contacts: unknown[] }) => {

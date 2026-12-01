@@ -251,6 +251,7 @@
   "updated_at"
  ],
  "people": [
+  "invite_code",
   "id",
   "church_id",
   "first_name",
@@ -387,6 +388,24 @@
   "church_id",
   "data",
   "person_id",
+  "updated_at"
+ ],
+ "equipment": [
+  "id",
+  "church_id",
+  "data",
+  "group_id",
+  "status",
+  "by_id",
+  "updated_at"
+ ],
+ "event_challenges": [
+  "id",
+  "church_id",
+  "data",
+  "event_id",
+  "status",
+  "by_id",
   "updated_at"
  ],
  "event_notes": [

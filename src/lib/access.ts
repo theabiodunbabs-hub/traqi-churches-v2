@@ -169,8 +169,9 @@ export function accessFor(state: SeedState, personId: string) {
   const onFollowTeam = !!fuGroup && (fuGroup.followup?.team ?? [...fuGroup.leaderIds, ...fuGroup.memberIds]).includes(personId);
   /** First-timer details: follow-up, Membership and outreach leads and assistants, the follow-up team, and pastors. */
   const seesAllCases = wholeChurchPastor || headsTag(["followup", "membership", "outreach"], true) || onFollowTeam;
-  /** Assigning by hand: the follow-up lead and their assistants. */
-  const assignsCases = headsTag(["followup"], true) || mine.some((a) => keyOf(a.roleId) === "followup");
+  const followHeaded = state.groups.some((g) => g.tags?.includes("followup") && g.leaderIds.length > 0) || state.assignments.some((a) => keyOf(a.roleId) === "followup" && roleActive(a));
+  /** Assigning by hand: the follow-up lead and their assistants; the admin when there is no follow-up head. */
+  const assignsCases = headsTag(["followup"], true) || mine.some((a) => keyOf(a.roleId) === "followup") || (isAdmin && !followHeaded);
 
   function can(p: PermissionKey, ctx?: { personId?: string; groupId?: string }) {
     const b = branchPerms.get(p);
@@ -246,9 +247,19 @@ export function accessFor(state: SeedState, personId: string) {
     if (!g) return false;
     if (leads.has(g.id) || (g.parentId && leads.has(g.parentId))) return true;
     const headless = !g.leaderIds.length && !(g.parentId && state.groups.find((x) => x.id === g.parentId)?.leaderIds.length);
-    return isPastoral && (headless || Date.now() - Date.parse(pl.at) > 7 * 864e5);
+    // No head: the admin too
+    return (isAdmin && headless) || (isPastoral && (headless || Date.now() - Date.parse(pl.at) > 7 * 864e5));
   };
-  const handlesPlacement = isPastoral || leads.size > 0;
+  const handlesPlacement = isPastoral || isAdmin || leads.size > 0;
+  const activeHead = (id: string) => { const p = state.people.find((x) => x.id === id); return !p || (!p.inactive && !p.removed); };
+  const welfareHeaded = state.groups.some((g) => g.tags?.includes("welfare") && g.leaderIds.some(activeHead));
+  /** Welfare with no head to minute it (the department's, or the Welfare team's): the admin stands in, never on their own. */
+  const standsInWelfare = (w: { personId: string; raisedById: string; private: boolean; route: string[]; stage: string; deptGroupId?: string }) => {
+    if (!isAdmin || w.personId === personId || w.raisedById === personId) return false;
+    const g = state.groups.find((x) => x.id === w.deptGroupId);
+    const deptHeaded = !!g && (g.leaderIds.some(activeHead) || !!state.groups.find((x) => x.id === g.parentId)?.leaderIds.some(activeHead));
+    return (!w.private && w.route.includes("dept") && !!g && !deptHeaded) || (w.route.includes("welfare") && w.stage !== "dept" && !welfareHeaded);
+  };
   const isWelfareHead = state.groups.some((g) => g.tags?.includes("welfare") && g.leaderIds.includes(personId));
   const inWelfareTeam = state.groups.some((g) => g.tags?.includes("welfare") && g.memberIds.includes(personId));
   const leadsTraining = isPastoral && state.groups.some((g) => g.tags?.includes("training") && g.overseerId === personId)
@@ -262,6 +273,7 @@ export function accessFor(state: SeedState, personId: string) {
     myBranches, seesFollowupReports, branchPerms, isAdmin, seesEveryone, seesAllCases, assignsCases, onFollowTeam,
     /** Special leads open on their own department, with a "See other departments" button. */
     seesAllDepartments: isPastoral || isAdmin || headsTag(["training", "welfare", "media", "followup", "membership"]),
+    standsInWelfare,
     leadsFamilyLife: headsTag(["family"], true),
     /** New joiners are confirmed by the admin, Follow-up or Membership (leads and assistants), not the admin alone. */
     confirmsJoiners: perms.has("people.edit") || headsTag(["followup", "membership"], true),

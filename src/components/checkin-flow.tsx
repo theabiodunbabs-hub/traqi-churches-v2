@@ -323,7 +323,7 @@ export function CheckinFlow({ slug, startNew = false }: { slug: string; startNew
               <Field label="Last name"><input className={inputCls} value={member.lastName} onChange={(e) => setMember({ ...member, lastName: e.target.value })} /></Field>
             </div>
             {member.email && <Field label="Email"><input className={cx(inputCls, "text-muted")} value={member.email} readOnly /></Field>}
-            <Field label="Phone number (your WhatsApp number)"><input className={inputCls} inputMode="tel" autoComplete="tel" value={member.phone} onChange={(e) => setMember({ ...member, phone: e.target.value })} placeholder="0803 123 4567" /></Field>
+            <Field label="Phone number (your WhatsApp number, include country code)"><input className={inputCls} inputMode="tel" autoComplete="tel" value={member.phone} onChange={(e) => setMember({ ...member, phone: e.target.value })} placeholder="+234 803 123 4567" /></Field>
             <Field label="Birthday (day-month only)"><BirthdayPicker value={member.birthday} onChange={(v) => setMember({ ...member, birthday: v })} /></Field>
             <Field label="I am">
               <div className="grid grid-cols-2 gap-2">{(["F", "M"] as const).map((g) => (
@@ -383,7 +383,7 @@ export function CheckinFlow({ slug, startNew = false }: { slug: string; startNew
           <h1 className="font-display text-[28px] font-semibold leading-tight tracking-tight">Welcome! We&apos;re so glad you came.</h1>
           <p className="mt-1.5 text-ink-soft">Just your name and number for now. It takes 30 seconds.</p>
           <form className="mt-6 space-y-4" onSubmit={(e) => { e.preventDefault(); void join(); }}>
-            <Field label="Phone number" hint="For a call or WhatsApp message from us."><input className={inputCls} autoFocus={!activePhone} inputMode="tel" autoComplete="tel" value={activePhone} onChange={(e) => { setPhone(e.target.value); setWho(null); setErr(""); }} placeholder="0803 123 4567" /></Field>
+            <Field label="Phone number (include country code)" hint="For a call or WhatsApp message from us."><input className={inputCls} autoFocus={!activePhone} inputMode="tel" autoComplete="tel" value={activePhone} onChange={(e) => { setPhone(e.target.value); setWho(null); setErr(""); }} placeholder="+234 803 123 4567" /></Field>
             {known ? (
               <p className="rounded-2xl bg-good-soft px-4 py-3 text-[14.5px] text-good">We already have your details. {startNew ? "Tap Continue to fill in the rest of your form." : "Tap Continue."}</p>
             ) : <>

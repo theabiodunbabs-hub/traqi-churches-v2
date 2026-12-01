@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, BellRing, Check, CheckCircle2, Copy, CopyPlus, Eye, Handshake, Image as ImageIcon, MessageSquareText, ScanLine, Send, UserPlus, Users, X } from "lucide-react";
+import { ArrowLeft, BellRing, Check, CheckCircle2, Copy, CopyPlus, Download, Eye, Handshake, Image as ImageIcon, MessageSquareText, MonitorUp, ScanLine, Send, Trophy, UserPlus, Users, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { CommitteePanel } from "@/components/committee";
 import { EventBriefing } from "@/components/event-briefing";
@@ -13,28 +13,47 @@ import { Badge, Button, CountUp, Empty, Panel, ProgressRing, Sheet, Tabs, cx, in
 import { COVERS } from "@/components/brand";
 import { QR } from "@/components/public";
 import { WhatsAppIcon } from "@/components/care";
-import { EventLanding, whenLine } from "@/components/event-landing";
+import { EventLanding, whenLine, type MemberReg, type RegInput, type RegResult } from "@/components/event-landing";
+import { registerEvent, registerEventMember } from "@/lib/live";
+import { officialLink } from "@/lib/invite-link";
+import { DIRECT_LABEL, directKind, faceKey, faceOn, inviteFace, inviterLine, type DirectKind } from "@/lib/invites";
+import { CorrectInviter } from "@/components/invite-bits";
+import { InviteChallenges } from "@/components/invite-challenges";
+import { LOOKS, lookOf } from "@/lib/event-page";
 import { EventEditor } from "@/components/event-editor";
 import { VenueCheckinCard } from "@/components/venue-codes";
 import { DownloadButton } from "@/components/download";
 import { useDemoRegister } from "@/components/event-page";
 import { STATE_BADGE, canCreateEvents, eventCounts, eventState } from "@/lib/domain";
 import { registrationsSheet } from "@/lib/exports";
-import { daysOf, duplicateEvent, eventPath, happeningNow, themeOf, ticketCode } from "@/lib/events";
+import { daysOf, duplicateEvent, happeningNow, themeOf } from "@/lib/events";
 import { shareImage } from "@/lib/share-image";
 import { saveBlob } from "@/lib/download";
 import { copyText, savePicture } from "@/lib/share";
 import { dayName, digits, todayLagos, waLink } from "@/lib/format";
-import type { ChurchEvent, Registration } from "@/lib/types";
+import type { ChurchEvent, EventLook, Registration } from "@/lib/types";
 
-type Tab = "overview" | "people" | "door" | "teams" | "share" | "feedback" | "committee" | "briefing" | "edit" | "page";
-const TABS: Tab[] = ["overview", "people", "door", "teams", "share", "feedback", "committee", "briefing", "edit", "page"];
+type Tab = "overview" | "people" | "door" | "teams" | "share" | "feedback" | "committee" | "briefing" | "challenge" | "edit" | "page";
+const TABS: Tab[] = ["overview", "people", "door", "teams", "share", "feedback", "committee", "briefing", "challenge", "edit", "page"];
 
 export default function EventPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { state, access, me, put, drop, newId, updatePerson } = useStore();
+  const { state, access, me, mode, put, drop, newId, updatePerson, refreshRegistrations, shareFace } = useStore();
   const demoRegister = useDemoRegister();
+  // Live: the database registers, numbers the ticket and works out who invited them; then it's shown here
+  const registerHere = async (ev: ChurchEvent, r: RegInput): Promise<RegResult> => {
+    if (mode !== "live") return demoRegister(ev, r);
+    const x = (await registerEvent(state.church.slug, ev.slug, r as unknown as Record<string, unknown>)) as RegResult;
+    await refreshRegistrations(ev.id).catch(() => {});
+    return x;
+  };
+  const registerMe = async (ev: ChurchEvent, r: MemberReg): Promise<RegResult> => {
+    if (mode !== "live") { if (!me!.birthday && r.birthday) updatePerson(me!.id, { birthday: r.birthday }, "self"); return demoRegister(ev, r, me!.id); }
+    const x = (await registerEventMember(state.church.slug, ev.slug, r as unknown as Record<string, unknown>)) as RegResult;
+    await refreshRegistrations(ev.id).catch(() => {});
+    return x;
+  };
   const [tab, setTab] = useState<Tab>("overview");
   const [preview, setPreview] = useState<ChurchEvent | null>(null);
   useEffect(() => {
@@ -47,6 +66,7 @@ export default function EventPage() {
   if (!access || !me) return null;
   if (!e) return <Empty title="Event not found" body="It may have been removed." action={<Link href="/events" className="text-brand">Back to events</Link>} />;
 
+  const myInvite = me.inviteCode ? { code: me.inviteCode, ...inviteFace(me, faceOn(me, state.inviteFaces[faceKey(me.id, id)])) } : null;
   const manage = canCreateEvents(access) || managesEvent(state, e, access);
   const s = eventState(e); const b = STATE_BADGE[s]; const c = eventCounts(state, e);
   const church = { name: state.church.name, slug: state.church.slug, profile: state.church.profile };
@@ -59,6 +79,7 @@ export default function EventPage() {
   if (!manage && !preview && (cr.sees || atDoor || teams || onTeam)) {
     const items = [
       ...(cr.sees ? [{ key: "committee" as Tab, label: "Committee" }, { key: "briefing" as Tab, label: "Briefing" }] : []),
+      ...(e.status === "published" || cr.sees ? [{ key: "challenge" as Tab, label: "Invite challenge" }] : []),
       ...(atDoor ? [{ key: "door" as Tab, label: "Check-in" }] : []),
       ...(teams ? [{ key: "teams" as Tab, label: "Teams" }] : []),
       ...(onTeam || teams ? [{ key: "people" as Tab, label: "Registrations", count: c.regs.length }] : []),
@@ -73,30 +94,44 @@ export default function EventPage() {
         <div key={cur} className="rise">
           {cur === "committee" && <CommitteePanel e={e} />}
           {cur === "briefing" && <EventBriefing e={e} />}
+          {cur === "challenge" && <InviteChallenges e={e} />}
           {cur === "door" && <>{e.venueCheckin?.on && <VenueCheckinCard e={e} canEdit={false} />}<EventDoor e={e} /></>}
           {cur === "teams" && <TeamsPanel e={e} />}
           {cur === "people" && <People e={e} />}
-          {cur === "page" && <div className="-mx-4 md:-mx-8"><EventLanding e={e} church={church} registered={c.people} recent={c.confirmed.slice(-4).map((r) => r.name)} onRegister={(r) => demoRegister(e, r)} preview /></div>}
+          {cur === "page" && <div className="-mx-4 md:-mx-8"><EventLanding e={e} church={church} registered={c.people} recent={c.confirmed.slice(-4).map((r) => r.name)} onRegister={(r) => registerHere(e, r)} preview mine={myInvite} onShared={() => shareFace(e)} /></div>}
         </div>
       </div>
     );
   }
 
+  // Everyone in the church sees the event's invite challenges
+  if (!manage && !preview && tab === "challenge" && e.status === "published") {
+    return (
+      <div className="mx-auto max-w-5xl">
+        <button type="button" onClick={() => setTab("overview")} className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink"><ArrowLeft size={15} /> {e.title}</button>
+        <h1 className="mb-5 font-display text-[28px] font-semibold leading-tight tracking-tight md:text-[34px]">Invite challenge</h1>
+        <InviteChallenges e={e} />
+      </div>
+    );
+  }
   if (!manage || preview) {
     const shown = preview ?? e;
     const onCommittee = !preview && (committeeRights(e, access).sees || (!!e.committee?.members.length && state.groups.some((g) => access.leads.has(g.id) && g.kind === "department")));
     return (
       <div className="-mx-4 -mt-5 md:-mx-8 md:-mt-8">
         {onCommittee && <div className="mx-auto max-w-5xl px-4 pb-2 pt-5 md:px-8"><CommitteePanel e={e} /></div>}
+        {!preview && e.status === "published" && state.eventChallenges.some((x) => x.eventId === e.id) && (
+          <div className="mx-auto max-w-5xl px-4 pb-3 pt-5 md:px-8"><button type="button" onClick={() => setTab("challenge")} className="card card-hover flex w-full items-center gap-3 p-4 text-left"><span className="flex size-10 items-center justify-center rounded-2xl bg-glow-soft text-glow-ink"><Trophy size={19} /></span><span className="flex-1"><b className="block">Invite challenge</b><span className="text-[13px] text-ink-soft">See who is inviting the most people, and your place.</span></span></button></div>
+        )}
         {preview && <div className="sticky top-14 z-50 flex justify-center md:top-3"><Button className="shadow-lg" onClick={() => setPreview(null)}><X size={15} /> Close preview</Button></div>}
-        <EventLanding e={shown} church={church} registered={c.people} recent={c.confirmed.slice(-4).map((r) => r.name)} onRegister={(r) => demoRegister(e, r)} preview={!!preview}
+        <EventLanding e={shown} church={church} registered={c.people} recent={c.confirmed.slice(-4).map((r) => r.name)} onRegister={(r) => registerHere(e, r)} preview={!!preview} mine={myInvite} onShared={() => shareFace(e)}
           member={{
             known: true,
             // Signed in already: their own details fill the form, and the ticket is theirs
             status: async () => ({ signedIn: true, member: true, email: me.email, person: { firstName: me.firstName, lastName: me.lastName, phone: me.phone, birthday: me.birthday, gender: me.gender, email: me.email },
               tickets: state.registrations.filter((r) => r.eventId === e.id && r.personId === me.id).map((r) => ({ name: r.name, ticket: r.ticket, status: r.status })) }),
             google: async () => {},
-            register: async (r) => { if (!me.birthday && r.birthday) updatePerson(me.id, { birthday: r.birthday }, "self"); return demoRegister(e, r, me.id); },
+            register: (r) => registerMe(e, r),
             dashboard: () => router.push("/today"),
           }} />
       </div>
@@ -152,6 +187,7 @@ export default function EventPage() {
       <Tabs className="mb-5" value={tab} onChange={setTab} items={[
         { key: "overview", label: "Overview" }, { key: "people", label: "Registrations", count: c.regs.length },
         { key: "committee", label: "Committee", count: e.committee?.members.length || undefined }, { key: "briefing", label: "Briefing" },
+        { key: "challenge", label: "Invite challenge", count: state.eventChallenges.filter((x) => x.eventId === e.id).length || undefined },
         { key: "door", label: "Check-in" }, { key: "teams", label: "Teams" }, { key: "share", label: "Share" },
         ...(e.feedback?.on ? [{ key: "feedback" as Tab, label: "Feedback", count: c.regs.filter((r) => r.feedback).length }] : []),
         { key: "edit", label: "Edit" },
@@ -163,6 +199,7 @@ export default function EventPage() {
         {tab === "door" && (e.status === "published" ? <><VenueCheckinCard e={e} canEdit /><EventDoor e={e} /></> : <Empty title="Not open yet" body="Check-in opens once a pastor publishes the event." icon={<ScanLine size={26} />} />)}
         {tab === "teams" && <TeamsPanel e={e} />}
         {tab === "briefing" && <EventBriefing e={e} />}
+        {tab === "challenge" && <InviteChallenges e={e} />}
         {tab === "share" && <Share e={e} />}
         {tab === "feedback" && <FeedbackResults e={e} />}
         {tab === "committee" && <CommitteePanel e={e} onEdit={() => setTab("edit")} />}
@@ -178,7 +215,7 @@ export default function EventPage() {
           onSave={(x) => {
             const cur = state.events.find((y) => y.id === e.id) ?? e;
             const moved = cur.status === "published" && (x.start !== cur.start || x.venue !== cur.venue || x.link !== cur.link || x.days.join() !== cur.days.join());
-            const next = { ...x, status: cur.status, approvedById: cur.approvedById, draft: undefined };
+            const next = { ...x, landscapeLook: cur.landscapeLook, status: cur.status, approvedById: cur.approvedById, draft: undefined };
             put("events", moved && !access.isPastoral ? { ...next, status: "pending" } : next, cur.status === "published" ? `updated the page for ${x.title}` : `updated the event ${x.title}`);
             toast(moved && !access.isPastoral ? "Saved. The date or venue changed, so a pastor must approve again." : cur.status === "published" ? "Page updated" : "Event saved");
             setTab("overview");
@@ -233,8 +270,16 @@ function People({ e }: { e: ChurchEvent }) {
   const c = eventCounts(state, e);
   const [q, setQ] = useState("");
   const [toFollow, setToFollow] = useState(false);
+  const [how, setHow] = useState<"all" | "invited" | "direct" | DirectKind>("all");
+  const [by, setBy] = useState("");
+  const [fixing, setFixing] = useState<Registration | null>(null);
+  // Committee members and editors may correct who invited someone
+  const fixes = !!access && (canCreateEvents(access) || managesEvent(state, e, access) || committeeRights(e, access).sees);
+  const inviters = [...new Map(c.regs.filter((r) => r.invitedById).map((r) => [r.invitedById!, r.invitedByName ?? "Someone"])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const kinds = (Object.keys(DIRECT_LABEL) as DirectKind[]).filter((k) => c.regs.some((r) => directKind(r) === k));
+  const fits = (r: Registration) => (how === "all" || (how === "invited" ? !!r.invitedById : how === "direct" ? !r.invitedById : directKind(r) === how)) && (!by || r.invitedById === by);
   const fresh = c.regs.filter((r) => !r.personId && digits(r.phone).length >= 10 && r.status === "confirmed" && !c.regs.some((x) => x !== r && x.personId && digits(x.phone).slice(-10) === digits(r.phone).slice(-10)));
-  const list = c.regs.filter((r) => !q || `${r.name} ${r.phone} ${r.ticket} ${r.email ?? ""}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => b.at.localeCompare(a.at));
+  const list = c.regs.filter(fits).filter((r) => !q || `${r.name} ${r.phone} ${r.ticket} ${r.email ?? ""} ${r.invitedByName ?? ""}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => b.at.localeCompare(a.at));
   const leadOf = (r: Registration) => (r.byRegId ? c.regs.find((x) => x.id === r.byRegId) : undefined);
   return (
     <Panel title="Registrations" action={<DownloadButton what={`${e.title} registrations`} sheets={() => [registrationsSheet(state, e)]} />}>
@@ -246,14 +291,24 @@ function People({ e }: { e: ChurchEvent }) {
         </div>
       )}
       {toFollow && <ToFollowUp e={e} regs={fresh} onClose={() => setToFollow(false)} />}
-      <input className={cx(inputCls, "mb-3")} value={q} onChange={(x) => setQ(x.target.value)} placeholder="Search name, phone, email or ticket ID" />
-      {list.length === 0 ? <p className="py-6 text-center text-sm text-muted">No registrations yet. Share the link to get started.</p> : (
+      <input className={cx(inputCls, "mb-3")} value={q} onChange={(x) => setQ(x.target.value)} placeholder="Search name, phone, email, ticket ID or inviter" />
+      <div className="mb-3 flex flex-wrap gap-2">
+        <select aria-label="How they came" className="min-h-10 rounded-xl bg-page px-3 text-[14px] ring-1 ring-line" value={how} onChange={(x) => setHow(x.target.value as typeof how)}>
+          <option value="all">Everyone</option><option value="invited">Invited by someone</option><option value="direct">Direct</option>
+          {kinds.map((k) => <option key={k} value={k}>Direct: {DIRECT_LABEL[k].toLowerCase()}</option>)}
+        </select>
+        {inviters.length > 0 && <select aria-label="Invited by" className="min-h-10 rounded-xl bg-page px-3 text-[14px] ring-1 ring-line" value={by} onChange={(x) => setBy(x.target.value)}><option value="">Any inviter</option>{inviters.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select>}
+        {(how !== "all" || by) && <span className="self-center text-[13px] text-muted">{list.length} shown</span>}
+      </div>
+      {fixing && <CorrectInviter e={e} reg={fixing} onClose={() => setFixing(null)} />}
+      {list.length === 0 ? <p className="py-6 text-center text-sm text-muted">{c.regs.length ? "Nobody matches. Try another search or filter." : "No registrations yet. Share the link to get started."}</p> : (
         <ul className="divide-y divide-line">{list.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center gap-3 py-3">
             <span className="flex size-10 items-center justify-center rounded-full bg-brand-soft font-semibold text-brand">{r.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>
             <span className="min-w-[11rem] flex-1">
               <span className="block font-medium">{r.name}</span>
               <span className="block text-[13px] text-muted">{r.phone} · {r.ticket}{r.type === "online" ? " · online" : ""}{leadOf(r) ? ` · with ${leadOf(r)!.name}` : ""}{!r.personId ? " · new to the church" : ""}</span>
+              <span className="block text-[13px] text-ink-soft">{inviterLine(r) || "Direct"}{fixes && <button type="button" onClick={() => setFixing(r)} className="ml-2 font-medium text-brand">Change</button>}</span>
             </span>
             {r.checkins.length > 0 && <Badge tone="good"><Check size={12} /> In</Badge>}
             {r.status === "confirmed" ? <Badge tone="brand">Confirmed</Badge> : r.status === "waitlist" ? (
@@ -294,15 +349,29 @@ function ToFollowUp({ e, regs, onClose }: { e: ChurchEvent; regs: Registration[]
 }
 
 function Share({ e }: { e: ChurchEvent }) {
-  const { state } = useStore();
+  const { state, put } = useStore();
+  const [wide, setWide] = useState(false);
+  const [look, setLook] = useState<EventLook>(e.landscapeLook ?? lookOf(e));
+  const [thumb, setThumb] = useState("");
+  const brand = useMemo(() => ({ name: state.church.name, color: state.church.profile?.color, logo: state.church.profile?.logo }), [state.church.name, state.church.profile?.color, state.church.profile?.logo]);
+  const official = officialLink(state.church.slug, e.slug);
+  // The landscape invite as it will look, for the chosen theme
+  useEffect(() => {
+    if (!wide) return;
+    let off = false, made = "";
+    setThumb("");
+    shareImage(e, brand, official, "landscape", look).then((b) => { if (off) return; made = URL.createObjectURL(b); setThumb(made); }).catch(() => { if (!off) setThumb("error"); });
+    return () => { off = true; if (made) URL.revokeObjectURL(made); };
+  }, [wide, look, e, brand, official]);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
-  const url = `${typeof window !== "undefined" ? location.origin : ""}${eventPath(state.church.slug, e)}`;
+  // Everything made here uses the official link: the live address, lower case, nobody's name
+  const url = officialLink(state.church.slug, e.slug);
   const msg = `*${e.title}*${themeOf(e) ? `\n${themeOf(e)}` : ""}\n${whenLine(e)}${e.venue && e.mode !== "virtual" ? `\n${e.venue}` : ""}\n\nRegister free: ${url}`;
   const c = eventCounts(state, e);
   const reminder = useMemo(() => `Hello! A reminder that *${e.title}* is ${daysOf(e).length > 1 ? "starting" : "on"} ${whenLine(e)}. Please come with your ticket (the code you got when you registered).${e.mode !== "physical" && e.link ? `\nWatch online: ${e.link}` : ""}\nDetails: ${url}`, [e, url]);
   if (e.status !== "published") return <Empty title="Not public yet" body="Once a pastor approves this event, its link, QR code and share image appear here." icon={<Send size={26} />} />;
-  const img = async (size: "story" | "square") => { setBusy(true); try { await savePicture(await shareImage(e, { name: state.church.name, color: state.church.profile?.color, logo: state.church.profile?.logo }, url, size), `${e.slug}-${size}.png`, { title: e.title, text: msg }); } catch { toast("Couldn't make the picture. Try again."); } finally { setBusy(false); } };
+  const img = async (size: "story" | "square" | "landscape") => { setBusy(true); try { await savePicture(await shareImage(e, brand, url, size, look), `${e.slug}-${size}.png`, { title: e.title, text: msg }); } catch { toast("Couldn't make the picture. Try again."); } finally { setBusy(false); } };
   return (
     <div className="space-y-5">
       <div className="grid gap-5 md:grid-cols-[1fr_300px]">
@@ -313,8 +382,25 @@ function Share({ e }: { e: ChurchEvent }) {
             <a href={`https://wa.me/?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#25d366] px-3.5 py-2 text-sm font-medium text-white"><WhatsAppIcon /> Share on WhatsApp</a>
             <Button disabled={busy} onClick={() => img("story")}><ImageIcon size={15} /> Status image</Button>
             <Button disabled={busy} onClick={() => img("square")}><ImageIcon size={15} /> Square image</Button>
+            <Button disabled={busy} variant={wide ? "primary" : undefined} aria-expanded={wide} onClick={() => setWide(!wide)}><MonitorUp size={15} /> Landscape invite</Button>
             <Link href={`/messages?event=${e.id}`}><Button><Send size={15} /> Announce to the church</Button></Link>
           </div>
+          {wide && (
+            <div className="mt-5 rounded-2xl bg-page p-4 ring-1 ring-line">
+              <p className="text-[14.5px] font-semibold">Landscape invite, for projecting on screens</p>
+              <p className="text-[13px] text-ink-soft">1920 x 1080, with the official link and a big QR code. Choose a theme.</p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Landscape theme">{LOOKS.map((l) => (
+                <button type="button" role="radio" aria-checked={look === l.k} key={l.k} onClick={() => { setLook(l.k); put("events", { ...e, landscapeLook: l.k }, ""); }} className={cx("rounded-2xl p-3 text-left ring-1", look === l.k ? "bg-brand-soft ring-2 ring-brand" : "bg-surface ring-line")}>
+                  <b className="block text-[14px]">{l.name}</b><span className="text-[12.5px] text-ink-soft">{l.k === "cinematic" ? "Dark and dramatic, soft glow" : l.k === "editorial" ? "Light paper, elegant serif, fine frames" : "Strong colour blocks, heavy type"}</span>
+                </button>
+              ))}</div>
+              <div className="mt-3 aspect-video overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
+                {thumb === "error" ? <p className="flex h-full items-center justify-center p-4 text-center text-sm text-muted">Couldn&apos;t make the picture. Check your connection and try again.</p>
+                  : thumb ? <img src={thumb} alt={`Landscape invite for ${e.title}`} className="h-full w-full object-contain" /> : <div className="skeleton h-full w-full" />}
+              </div>
+              <Button variant="primary" className="mt-3" disabled={busy || !thumb || thumb === "error"} onClick={() => img("landscape")}><Download size={15} /> {busy ? "Saving…" : "Save the landscape invite"}</Button>
+            </div>
+          )}
         </Panel>
         <div className="card flex flex-col items-center p-6 text-center"><div className="rounded-3xl bg-surface p-3 shadow-lg ring-1 ring-line"><QR value={url} size={200} /></div><Button className="mt-4" onClick={() => window.print()}>Print the QR code</Button></div>
       </div>

@@ -5,13 +5,14 @@ import { goneQuiet } from "@/lib/metrics";
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, Pencil, Plus, Search, UserMinus, Users } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { Avatar, Button, Empty, Field, Panel, PersonLink, Sheet, StageChip, cx, inputCls, toast } from "@/components/ui";
+import { Avatar, Button, Empty, Field, Panel, PersonLink, Sheet, StageChip, Tabs, cx, inputCls, toast } from "@/components/ui";
 import { holdersOf } from "@/lib/metrics";
 import { AssistantsPanel, DeptExtras, DeptMeetings, FollowupPanel } from "@/components/department-extras";
 import { DownloadButton } from "@/components/download";
+import { EquipmentList } from "@/components/equipment";
 import { canDownloadGroup, departmentDownload } from "@/lib/exports";
 import type { Group, Person } from "@/lib/types";
 import { ReachOut, ReasonTag, messages } from "@/components/care";
@@ -21,6 +22,8 @@ export default function Department() {
   const { id } = useParams<{ id: string }>();
   const { state, access, person, addToGroup, removeFromGroup, me } = useStore();
   const [filter, setFilter] = useState<"all" | "leaders" | "quiet">("all");
+  const [tab, setTab] = useState<"people" | "equipment">("people");
+  useEffect(() => { if (new URLSearchParams(location.search).get("tab") === "equipment") setTab("equipment"); }, []);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState<Person | null>(null);
@@ -89,6 +92,11 @@ export default function Department() {
         <Tile n={data.birthdays.length} label="birthdays in 30 days" glow />
       </div>
 
+      {(me && (state.groups.some((x) => (x.id === g.id || x.parentId === g.id || x.id === g.parentId) && (x.memberIds.includes(me.id) || x.leaderIds.includes(me.id))) || access.isPastoral || access.isAdmin || access.can("finance.review"))) && (
+        <Tabs className="mb-6" value={tab} onChange={setTab} items={[{ key: "people", label: "People" }, { key: "equipment", label: "Equipment", count: state.equipment.filter((x) => x.status === "approved" && (x.groupId === g.id || state.groups.find((y) => y.id === x.groupId)?.parentId === g.id)).length || undefined }]} />
+      )}
+      {tab === "equipment" && <EquipmentList groupId={g.id} />}
+      <div className={cx(tab === "equipment" && "hidden")}>
       {(data.units.length > 0 || data.supervised.length > 0) && (
         <section className="mb-6">
           <h2 className="mb-3 font-display text-[17px] font-semibold">{data.units.length ? "Units" : "Departments it supervises"}</h2>
@@ -159,6 +167,7 @@ export default function Department() {
         )}
       </div>
 
+      </div>
       {editing && <EditGroup group={g} members={data.members.map((m) => m.id)} onClose={() => setEditing(false)} />}
       <AddToGroup open={adding} onClose={() => setAdding(false)} groupName={g.name} existing={g.memberIds}
         onPick={(pid) => { addToGroup(g.id, pid); }} />

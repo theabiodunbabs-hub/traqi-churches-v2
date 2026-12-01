@@ -13,7 +13,7 @@ import { tables } from "@/lib/live";
 import { defaultJourney } from "@/lib/journey";
 import type { Attendance, CounselRequest, FollowCase, Group, Household, Person, Programme, RoleAssignment } from "@/lib/types";
 
-const OUT = process.env.DEMO_OUT ?? "/home/claude/traqi-demo-church.sql";
+const OUT = process.env.DEMO_OUT ?? "traqi-demo-church.sql";
 const PASSWORD = "Graceville@2026";
 const DOMAIN = "graceville.example";
 
@@ -225,6 +225,11 @@ it("builds the Graceville demo", () => {
   expect(S.programmes.filter((x: Programme) => x.owner === "family").length).toBe(2);
   expect(S.counsel.some((c: CounselRequest) => c.handlerId === map.get(P.family.id))).toBe(true);
   expect(S.households.filter((h: Household) => S.people.filter((p: Person) => p.householdId === h.id && p.custom?.marital === "married").length >= 2).length).toBeGreaterThanOrEqual(6);
+  // Inviters and the items on budgets keep the renamed people and records
+  const called = (id?: string) => { const p = S.people.find((x: Person) => x.id === id); return p ? `${p.firstName} ${p.lastName}` : undefined; };
+  S.registrations.forEach((r) => { if (r.invitedById) r.invitedByName = called(r.invitedById) ?? r.invitedByName; if (r.inviteAsk) r.inviteAsk.name = called(r.inviteAsk.personId) ?? r.inviteAsk.name; });
+  expect(S.equipment.length).toBeGreaterThan(5);
+  expect(S.eventChallenges.length).toBe(3);
   const churchId = uuid();
   const T = tables(S, churchId) as Record<string, Map<string, Record<string, unknown>>>;
   // activity_log ids come from the database
@@ -241,7 +246,7 @@ it("builds the Graceville demo", () => {
   const userIds = LOGINS.map((l) => ({ ...l, uid: uuid(), pid: map.get(l.personId)! }));
   const ORDER = ["people", "groups", "group_members", "roles", "role_assignments", "followup_cases", "followup_contacts", "care_notes", "placements",
     "meetings", "headcounts", "attendance_records", "absences", "welfare_requests", "programmes", "class_sessions", "enrolments", "registrations", "service_counts", "lodgements",
-    "transfers", "message_templates", "announcements", "wishes", "invites", "app_feedback", "prayer_requests", "download_log", "outreaches", "outreach_contacts", "challenges", "church_invites", "fund_requests", "counsel_requests", "counsel_private", "welfare_minutes", "event_notes", "meeting_rsvps", "activity_log"];
+    "transfers", "message_templates", "announcements", "wishes", "invites", "app_feedback", "prayer_requests", "download_log", "outreaches", "outreach_contacts", "challenges", "church_invites", "equipment", "fund_requests", "counsel_requests", "counsel_private", "welfare_minutes", "event_notes", "meeting_rsvps", "activity_log"];
   const ins = (t: string, list: Record<string, unknown>[]) => {
     if (!list.length) return "";
     const cols = [...new Set(list.flatMap((x) => Object.keys(x)))];
@@ -328,6 +333,7 @@ end $$;
 -- Events go in as the lead pastor, who is allowed to publish them
 select set_config('request.jwt.claim.sub', '${userIds[0].uid}', true);
 ${ins("events", rows("events"))}
+${ins("event_challenges", rows("event_challenges"))}
 select set_config('request.jwt.claim.sub', '', true);
 
 commit;

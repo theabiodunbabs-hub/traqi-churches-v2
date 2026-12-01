@@ -7,14 +7,15 @@ import { lookupKind } from "@/lib/event-mgmt";
 import { dayName, digits, todayLagos } from "@/lib/format";
 import type { CheckinVia } from "@/lib/types";
 import { Button, Field, cx, inputCls } from "./ui";
+import { PHONE_EXAMPLE } from "@/lib/phone";
 import { QrScanner, codeFromScan } from "./qr-scanner";
 
 type Mode = "scan" | "ticket" | "phone" | "email";
 const MODES: { k: Mode; label: string; icon: typeof Camera; ph: string; im?: "tel" | "email" | "text" }[] = [
   { k: "scan", label: "Scan QR", icon: Camera, ph: "" },
   { k: "ticket", label: "Ticket ID", icon: Hash, ph: "e.g. CH26-00125", im: "text" },
-  { k: "phone", label: "Phone", icon: Phone, ph: "Phone number they registered with", im: "tel" },
-  { k: "email", label: "Email", icon: AtSign, ph: "Email they registered with", im: "email" },
+  { k: "phone", label: "Phone", icon: Phone, ph: "+234 803 123 4567 (the number they registered with)", im: "tel" },
+  { k: "email", label: "Email", icon: AtSign, ph: "you@email.com (the email they registered with)", im: "email" },
 ];
 const timeOf = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString("en-NG", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos" }) : "");
 
@@ -36,7 +37,7 @@ export function CheckinDesk({ event: e, desk, compact }: { event: DoorEvent; des
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [stats, setStats] = useState<DoorStats | null>(null);
-  const [walk, setWalk] = useState<null | { firstName: string; lastName: string; phone: string; altPhone: string; email: string }>(null);
+  const [walk, setWalk] = useState<null | { firstName: string; lastName: string; phone: string; altPhone: string; email: string; invitedBy: string }>(null);
   const input = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(() => { desk.stats(day, session || undefined).then(setStats).catch(() => {}); }, [desk, day, session]);
@@ -119,6 +120,7 @@ export function CheckinDesk({ event: e, desk, compact }: { event: DoorEvent; des
         <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">{found.map((r) => (
           <li key={r.id} className="flex items-center gap-3 px-4 py-3">
             <span className="min-w-0 flex-1"><b className="block truncate text-[15px]">{r.name}</b><span className="num text-[12.5px] text-muted">{r.ticket} · {r.phone}{r.email ? ` · ${r.email}` : ""}</span>
+              {r.invitedBy && <span className="block text-[12.5px] text-muted">Invited by {r.invitedBy}</span>}
               {r.inBy && <span className="block text-[12.5px] font-medium text-glow-ink">Already in · {r.inBy}, {timeOf(r.inAt)}</span>}
               {r.status !== "confirmed" && <span className="block text-[12.5px] font-medium text-alert">{r.status === "waitlist" ? "On the waiting list" : "Not confirmed yet"}</span>}
             </span>
@@ -133,24 +135,25 @@ export function CheckinDesk({ event: e, desk, compact }: { event: DoorEvent; des
           <div className="space-y-3 rounded-2xl bg-page p-4 ring-1 ring-line">
             <p className="font-semibold">Walk-in (not registered)</p>
             <div className="grid gap-2 sm:grid-cols-2">
-              <Field label="First name"><input className={inputCls} autoComplete="off" value={walk.firstName} onChange={(x) => setWalk({ ...walk, firstName: x.target.value })} /></Field>
-              <Field label="Last name"><input className={inputCls} autoComplete="off" value={walk.lastName} onChange={(x) => setWalk({ ...walk, lastName: x.target.value })} /></Field>
+              <Field label="First name"><input className={inputCls} autoComplete="off" placeholder="Ada" value={walk.firstName} onChange={(x) => setWalk({ ...walk, firstName: x.target.value })} /></Field>
+              <Field label="Last name"><input className={inputCls} autoComplete="off" placeholder="Obi" value={walk.lastName} onChange={(x) => setWalk({ ...walk, lastName: x.target.value })} /></Field>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
-              <Field label="Phone number (WhatsApp number)"><input className={inputCls} inputMode="tel" value={walk.phone} onChange={(x) => setWalk({ ...walk, phone: x.target.value })} /></Field>
-              <Field label="Alternative number (optional - hotline or call number)"><input className={inputCls} inputMode="tel" value={walk.altPhone} onChange={(x) => setWalk({ ...walk, altPhone: x.target.value })} /></Field>
-              <Field label="Email (optional)"><input className={inputCls} inputMode="email" value={walk.email} onChange={(x) => setWalk({ ...walk, email: x.target.value })} /></Field>
+              <Field label="Phone number (WhatsApp number, include country code)"><input className={inputCls} inputMode="tel" placeholder={PHONE_EXAMPLE} value={walk.phone} onChange={(x) => setWalk({ ...walk, phone: x.target.value })} /></Field>
+              <Field label="Alternative number (optional, hotline or call number, include country code)"><input className={inputCls} inputMode="tel" placeholder={PHONE_EXAMPLE} value={walk.altPhone} onChange={(x) => setWalk({ ...walk, altPhone: x.target.value })} /></Field>
+              <Field label="Email (optional)"><input className={inputCls} inputMode="email" value={walk.email} onChange={(x) => setWalk({ ...walk, email: x.target.value })} placeholder="you@email.com" /></Field>
+              <Field label="Who invited them? (first name and last name) (optional)"><input className={inputCls} autoComplete="off" spellCheck={false} maxLength={80} placeholder="Chucks Adeyemi" value={walk.invitedBy} onChange={(x) => setWalk({ ...walk, invitedBy: x.target.value })} /></Field>
             </div>
             <div className="flex gap-2">
               <Button variant="primary" disabled={busy || !walk.firstName.trim() || !walk.lastName.trim() || digits(walk.phone).length < 10} onClick={async () => {
                 setBusy(true); setErr("");
-                const w = { firstName: walk.firstName.trim(), lastName: walk.lastName.trim(), name: `${walk.firstName.trim()} ${walk.lastName.trim()}`, phone: walk.phone, altPhone: walk.altPhone.trim() || undefined, email: walk.email.trim() || undefined };
+                const w = { firstName: walk.firstName.trim(), lastName: walk.lastName.trim(), name: `${walk.firstName.trim()} ${walk.lastName.trim()}`, phone: walk.phone, altPhone: walk.altPhone.trim() || undefined, email: walk.email.trim() || undefined, invitedBy: walk.invitedBy.trim() || undefined };
                 try { setLast(await desk.walkin(w, day, session || undefined)); setWalk(null); refresh(); } catch (x) { setErr(x instanceof Error ? x.message : "Couldn't add them."); } finally { setBusy(false); }
               }}><UserPlus size={15} /> Register and check in</Button>
               <Button variant="ghost" onClick={() => setWalk(null)}>Cancel</Button>
             </div>
           </div>
-        ) : <Button onClick={() => setWalk({ firstName: "", lastName: "", phone: "", altPhone: "", email: "" })}><UserPlus size={15} /> Add a walk-in</Button>}
+        ) : <Button onClick={() => setWalk({ firstName: "", lastName: "", phone: "", altPhone: "", email: "", invitedBy: "" })}><UserPlus size={15} /> Add a walk-in</Button>}
       </div>
     </div>
   );

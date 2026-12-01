@@ -265,6 +265,12 @@ const churchInfo: Church = {
   attendanceGoal: 400, trialEndsAt: stampISO(52 * 24), template: "pentecostal",
 };
 
+import { withInviteCodes } from "./invite-code";
+// Everyone with a login has an invite name; visitors and children don't have one yet
+withInviteCodes([...Object.values(P), ...people.filter((p) => !p.isChild && p.stage !== "first_timer" && p.stage !== "returning")].filter((p, i, a) => a.findIndex((x) => x.id === p.id) === i)
+  .map((p) => people.find((x) => x.id === p.id)!).filter(Boolean))
+  .forEach((p) => { people.find((x) => x.id === p.id)!.inviteCode = p.inviteCode; });
+
 import { buildMore } from "./seed-more";
 const more = buildMore({ people, groups, P, cases: firstTimerCases, dayISO, stampISO });
 churchInfo.profile = more.profile;

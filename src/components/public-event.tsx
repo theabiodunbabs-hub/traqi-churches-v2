@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
-import { eventFeedback, eventGoogle, eventMemberStatus, eventPage, registerEvent, registerEventMember } from "@/lib/live";
-import { EventLanding, type MemberFlow, type RegResult } from "./event-landing";
+import { eventFeedback, eventGoogle, eventInviteCard, eventMemberStatus, eventPage, myInviteCard, shareMyFace, registerEvent, registerEventMember } from "@/lib/live";
+import { invitePath } from "@/lib/invite-link";
+import { EventLanding, type Inviter, type MemberFlow, type RegResult } from "./event-landing";
 import { useDemoFeedback, useDemoRegister } from "./event-page";
 import { eventCounts } from "@/lib/domain";
 import { memberReturn, type MemberStatus } from "@/lib/event-join";
+import { faceKey, faceOn, facePublic, inviteFace } from "@/lib/invites";
 import { P } from "@/lib/seed";
 import type { ChurchEvent, ChurchProfile } from "@/lib/types";
 
-type Live = { church: { name: string; slug: string; profile: Partial<ChurchProfile> }; event: ChurchEvent; registered: number; recent?: string[] };
+type Live = { church: { name: string; slug: string; country?: string; profile: Partial<ChurchProfile> }; event: ChurchEvent; registered: number; recent?: string[] };
 
 /** Pretend Google accounts for the demo: two people already in the church, two new to Traqi. */
 const NEW_DEMO = [
@@ -68,14 +70,41 @@ export function useMemberFlow(church: string, event: string, back: string): Memb
   return mode === "live" ? liveMember : demoMember;
 }
 
-/** The public event page, from the short link (traqi.space/heirs/rise-2026) or the older /e/ link. */
-export function PublicEvent({ church, event }: { church: string; event: string }) {
-  const { ready, mode, state } = useStore();
+/** The signed-in person's invite name (and picture) in this church, null when nobody is signed in; and a way to ask again after they join. */
+export function useMyInvite(church: string, event: string): [Inviter | null, () => void] {
+  const { mode, me, state } = useStore();
+  const [card, setCard] = useState<Inviter | null>(null);
+  const ask = useCallback(() => { if (mode === "live") myInviteCard(church, event).then(setCard).catch(() => {}); }, [mode, church, event]);
+  useEffect(ask, [ask]);
+  const ev = state.events.find((x) => x.slug === event)?.id ?? "";
+  const demo = useMemo(() => (me?.inviteCode ? { code: me.inviteCode, ...inviteFace(me, faceOn(me, state.inviteFaces[faceKey(me.id, ev)])) } : null), [me, state.inviteFaces, ev]);
+  return [mode === "live" ? card : demo, ask];
+}
+
+/**
+ * The public event page, from the official link (traqi.church/heirs/rise-2026), someone's invite link
+ * (traqi.church/heirs/rise-2026/tunde) or the older /e/ link. An unknown invite name is just the normal page.
+ */
+export function PublicEvent({ church, event, inviter }: { church: string; event: string; inviter?: string }) {
+  const { ready, mode, state, shareFace } = useStore();
+  const [mine, askMine] = useMyInvite(church, event);
+  const [cameWith, setCameWith] = useState<Inviter | null>(null);
   const demoRegister = useDemoRegister();
   const demoFeedback = useDemoFeedback();
   const [live, setLive] = useState<Live | null | undefined>(undefined);
   useEffect(() => { if (mode === "live") eventPage(church, event, new URLSearchParams(location.search).get("t")).then((x) => setLive(x as Live | null)).catch(() => setLive(null)); }, [mode, church, event]);
-  const member = useMemberFlow(church, event, memberReturn(`/${church}/${event}`));
+  useEffect(() => {
+    if (!inviter || mode !== "live") return;
+    eventInviteCard(church, event, inviter).then((x) => setCameWith(x ? { ...x, code: inviter.toLowerCase() } : null)).catch(() => {});
+  }, [mode, church, event, inviter]);
+  const demoOwner = inviter && mode === "demo" ? state.people.find((p) => p.inviteCode === inviter.toLowerCase() && !p.inactive && !p.removed) : undefined;
+  const by = mode === "live" ? cameWith : demoOwner ? { code: demoOwner.inviteCode!, ...inviteFace(demoOwner, facePublic(demoOwner, state.inviteFaces[faceKey(demoOwner.id, state.events.find((x) => x.slug === event)?.id ?? "")])) } : null;
+  // Sharing their own link makes their picture public for this event (on by default, if they have one)
+  const onShared = () => { if (!mine) return; if (mode === "live") void shareMyFace(church, event).catch(() => {}); else if (e) shareFace(e); };
+  // The invite name survives the trip to Google and back
+  const flow = useMemberFlow(church, event, memberReturn(invitePath(church, event, inviter)));
+  // Someone who has just joined has their own invite name from now on
+  const member = useMemo<MemberFlow | undefined>(() => flow && { ...flow, register: async (r) => { const x = await flow.register(r); askMine(); return x; } }, [flow, askMine]);
   const e = state.events.find((x) => x.slug === event && x.status === "published");
 
   if (!ready) return <div className="skeleton h-screen rounded-none" />;
@@ -83,13 +112,13 @@ export function PublicEvent({ church, event }: { church: string; event: string }
     if (live === undefined) return <div className="skeleton h-screen rounded-none" />;
     if (!live) return <Missing />;
     return <EventLanding e={live.event} church={live.church} registered={live.registered} recent={live.recent}
-      onRegister={async (r) => (await registerEvent(church, event, r)) as RegResult}
-      onFeedback={(t, a) => eventFeedback(church, event, t, a)} member={member} />;
+      onRegister={async (r) => (await registerEvent(church, event, r as unknown as Record<string, unknown>)) as RegResult}
+      onFeedback={(t, a) => eventFeedback(church, event, t, a)} member={member} inviter={by} mine={mine} onShared={onShared} />;
   }
   if (!e || (church !== state.church.slug && church !== "demo")) return <Missing />;
   const c = eventCounts(state, e);
   return <EventLanding e={e} church={{ name: state.church.name, slug: state.church.slug, profile: state.church.profile }} registered={c.people}
-    recent={c.confirmed.slice(-4).map((r) => r.name)} onRegister={(r) => demoRegister(e, r)} onFeedback={(t, a) => demoFeedback(e, t, a)} member={member} />;
+    recent={c.confirmed.slice(-4).map((r) => r.name)} onRegister={(r) => demoRegister(e, r)} onFeedback={(t, a) => demoFeedback(e, t, a)} member={member} inviter={by} mine={mine} onShared={onShared} />;
 }
 
 function Missing() {

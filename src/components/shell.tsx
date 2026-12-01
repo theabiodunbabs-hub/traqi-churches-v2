@@ -5,9 +5,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AlertCircle, Bell, Building2, ChevronLeft, Check, Clock, GraduationCap, HeartHandshake, CalendarCheck, CalendarDays, HandCoins, Home, LayoutGrid, LogOut, Menu, MessageCircle,
-  Megaphone, Plus, Banknote, Mail, MessageCircleHeart, Search, Settings2, Share, Trophy, HandHeart, Sparkles, Sprout, Users, UserRound, X,
+  Megaphone, Plus, Banknote, Mail, MessageCircleHeart, Search, Settings2, Share, Trophy, HandHeart, Sparkles, Package, Sprout, Users, UserRound, X,
 } from "lucide-react";
 import { actionsFor } from "@/lib/funds";
+import { waitsOn } from "@/lib/equipment";
 import { useStore } from "@/lib/store";
 import { Asker, Avatar, Button, Confetti, Field, Sheet, Toasts, cx, inputCls, toast } from "./ui";
 import { ChurchMark, LogoMark } from "./brand";
@@ -70,6 +71,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const welfareWaiting = state.welfare.filter((x) => welfareVisible(access, x) && welfareAction(state, access, x)).length;
   const enrolled = state.enrolments.some((e) => e.personId === me.id);
   const fundsWaiting = state.funds.filter((f) => !f.parentId && actionsFor(state, access, f).length).length;
+  const equipmentWaiting = state.equipment.filter((x) => waitsOn(state, access, x)).length;
+  /** In a department or unit, so may list equipment and raise a budget. */
+  const serves = state.groups.some((g) => !g.tags?.includes("family") && (g.memberIds.includes(me.id) || g.leaderIds.includes(me.id)));
   const counselWaiting = state.counsel.filter((r) => r.personId !== me.id && ((r.status === "new" && !r.branchId && (access.isLead || state.church.profile?.counselling?.delegates.some((d) => d.personId === me.id))) || ((r.status === "forwarded" || r.status === "referred") && r.handlerId === me.id))).length;
   const prayersWaiting = state.prayers.filter((x) => !x.answered && !x.prayed.some((y) => y.byId === me.id) && hoursSince(x.at) <= 24 * 7).length;
   // Six places, each holding a few pages. The church's logo and name take you home.
@@ -92,10 +96,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     { key: "services", label: "Services", icon: CalendarCheck, items: [
       { href: "/attendance", label: "Attendance", icon: CalendarCheck, show: (a) => a.can("attendance.record") || a.can("checkin.code") || a.isPastoral || a.leads.size > 0 },
       { href: "/finance", label: "Offerings", icon: HandCoins, show: (a) => a.canFinance },
-      { href: "/funds", label: "Fund requests", icon: Banknote, show: (a) => !a.isMemberOnly || state.funds.some((f) => f.byId === me.id), badge: fundsWaiting || undefined },
+      { href: "/funds", label: "Fund requests", icon: Banknote, show: (a) => !a.isMemberOnly || state.funds.some((f) => f.byId === me.id) || serves, badge: fundsWaiting || undefined },
     ] },
     { key: "ministry", label: "Ministry", icon: LayoutGrid, items: [
       { href: "/departments", label: w.departments, icon: LayoutGrid, show: (a) => a.can("people.view") || a.can("groups.manage") },
+      { href: "/equipment", label: "Equipment", icon: Package, show: (a) => serves || a.isPastoral || a.isAdmin || a.leads.size > 0 || a.can("finance.review") || equipmentWaiting > 0, badge: equipmentWaiting || undefined },
       { href: "/classes", label: "Classes", icon: GraduationCap, show: (a) => !a.isMemberOnly || enrolled || state.programmes.length > 0 },
       { href: "/events", label: "Events", icon: CalendarDays, show: () => true, badge: access.isPastoral ? pendingEvents || undefined : undefined },
     ] },
@@ -588,7 +593,7 @@ export function AddFirstTimer({ open, onClose }: { open: boolean; onClose: () =>
               ))}
             </div>
           </Field>
-          <Field label="Phone number" hint="Used for WhatsApp too, unless they give another number later."><input className={inputCls} value={f.phone} onChange={set("phone")} placeholder="0803 123 4567" inputMode="tel" /></Field>
+          <Field label="Phone number (include country code)" hint="Used for WhatsApp too, unless they give another number later."><input className={inputCls} value={f.phone} onChange={set("phone")} placeholder="+234 803 123 4567" inputMode="tel" /></Field>
           <Field label="Area they live in"><input className={inputCls} value={f.location} onChange={set("location")} placeholder="Surulere" /></Field>
           <AboutYou value={about} onChange={setAbout} bornAgain />
           <Field label={`How did they hear about ${state.church.name}?`}>

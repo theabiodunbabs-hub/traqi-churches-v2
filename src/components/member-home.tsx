@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { EventDuties } from "./event-duties";
+import { ChallengeCards } from "./invite-challenges";
+import { InviteAsks } from "./invite-bits";
 import { MyEvents } from "./my-events";
 import { ArrowRight, BookOpen, CalendarDays, CheckCircle2, ChevronRight, Clock, ExternalLink, Film, FolderOpen, Globe, HandHeart, HeartHandshake, Mic, Phone, Send, Sparkles, Ticket, Trophy, UserRound, Users, Mail, MessageCircleHeart, Check } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -97,6 +99,8 @@ export function MemberHome() {
         )}
       </section>
 
+      <InviteAsks className="mt-4" />
+      <ChallengeCards className="mt-4" />
       <EventDuties className="mt-4" />
 
       {me.notConfirmed && (

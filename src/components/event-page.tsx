@@ -1,7 +1,9 @@
 "use client";
 
 import { useStore } from "@/lib/store";
-import { digits, dayName } from "@/lib/format";
+import { dayName } from "@/lib/format";
+import { intlPhone, phoneKey } from "@/lib/phone";
+import { attribute, selfIds, shareAttribution } from "@/lib/invites";
 import { daysOf } from "@/lib/events";
 import { nextTicket } from "@/lib/event-mgmt";
 import { categoriesFor } from "@/lib/event-page";
@@ -29,24 +31,28 @@ export function useDemoRegister() {
     if (r.category && !cat) throw new Error("That ticket type isn't available");
     if (!r.category && cats.some((c) => !c.private)) throw new Error("Choose a ticket type");
     if (cat?.limit && regs.filter((x) => x.category === cat.id && x.status !== "waitlist").length + 1 + r.others.length > cat.limit) throw new Error(`Sorry, ${cat.name} tickets are all taken`);
-    const key = digits(r.phone).slice(-10);
-    const dup = regs.find((x) => digits(x.phone).slice(-10) === key && !x.byRegId);
+    const country = state.church.country;
+    const key = phoneKey(r.phone, country);
+    const dup = regs.find((x) => phoneKey(x.phone, country) === key && !x.byRegId);
     if (dup && personId && !dup.personId) putMany("registrations", [{ ...dup, personId }], `linked ${dup.name}'s registration for ${e.title} to their account`);
     if (dup) return { status: "already", ticket: dup.ticket, tickets: [{ name: dup.name, ticket: dup.ticket, status: "already", category: dup.category }, ...regs.filter((x) => x.byRegId === dup.id).map((x) => ({ name: x.name, ticket: x.ticket, status: "already" as const, category: x.category }))] };
     let taken = regs.filter((x) => x.status === "confirmed").reduce((n, x) => n + 1 + (x.guests ?? 0), 0);
     const people = [{ ...r, byRegId: undefined as string | undefined }, ...r.others.map((o) => ({ ...o, byRegId: "lead" }))];
+    // Who invited them, worked out as the database does it. People registered together share it.
+    const inv = attribute(state.people, { code: r.inviteCode, typed: r.invitedBy }, selfIds(state.people, r, personId, country));
     const leadId = newId("rg");
     const out: Registration[] = [];
     const tickets: RegTicket[] = [];
     for (const [i, p] of people.entries()) {
       const status = e.needsApproval ? "pending" : e.capacity && taken + 1 > e.capacity ? "waitlist" : "confirmed";
       if (status === "confirmed") taken++;
-      const phone = p.phone?.trim() || (i > 0 ? r.phone : "");
+      const phone = intlPhone(p.phone?.trim() || (i > 0 ? r.phone : ""), country);
+      const pid = i === 0 && personId ? personId : p.phone ? findByPhone(p.phone)?.id : undefined;
       const ticket = nextTicket(e, state.registrations, i);
       out.push({
-        id: i === 0 ? leadId : newId("rg"), eventId: e.id, personId: i === 0 && personId ? personId : p.phone ? findByPhone(p.phone)?.id : undefined,
-        firstName: p.firstName?.trim() || undefined, lastName: p.lastName?.trim() || undefined, name: p.name, altPhone: p.altPhone?.trim() || undefined, phone, email: p.email || undefined,
-        guests: 0, days: r.days, answers: p.answers, ticket, status, checkins: [], at: new Date().toISOString(), type: r.type, byRegId: i === 0 ? undefined : leadId, sessions: [], category: cat?.id,
+        id: i === 0 ? leadId : newId("rg"), eventId: e.id, personId: pid,
+        firstName: p.firstName?.trim() || undefined, lastName: p.lastName?.trim() || undefined, name: p.name, altPhone: intlPhone(p.altPhone, country) || undefined, phone, email: p.email || undefined,
+        guests: 0, days: r.days, answers: p.answers, ticket, status, checkins: [], at: new Date().toISOString(), type: r.type, byRegId: i === 0 ? undefined : leadId, sessions: [], category: cat?.id, ...shareAttribution(inv, pid),
       });
       tickets.push({ name: p.name, ticket, status, category: cat?.id });
     }

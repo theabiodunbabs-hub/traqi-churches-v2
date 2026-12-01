@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { ago, fullName, money } from "@/lib/format";
-import { firstStage, linesTotal, stageLabel, stageTone, totalOf } from "@/lib/funds";
+import { actionsFor, firstStage, linesTotal, stageLabel, stageTone, totalOf } from "@/lib/funds";
 import { COMMITTEE_PERMS, committeeRights, nextCommitteeMeeting, rsvpId, rsvpsFor } from "@/lib/event-mgmt";
 import { eventPath } from "@/lib/events";
 import type { ChurchEvent, Committee, CommitteeMeeting, CommitteePerm, EventNote } from "@/lib/types";
@@ -150,11 +150,13 @@ function Budgets({ e }: { e: ChurchEvent }) {
   const nameOf = (id?: string) => fullName(state.people.find((x) => x.id === id));
   const all = state.funds.filter((f) => f.eventId === e.id);
   const mine = all.filter((f) => f.byId === me.id);
+  // With no reviewer, the admin stands in; nobody moves on their own request
+  const moves = (f: (typeof all)[number]) => actionsFor(state, access, f).includes("committeeApprove");
   const shown = reviews || r.picks ? all.filter((f) => !f.childIds?.length) : mine;
   const combined = all.filter((f) => f.childIds?.length);
   const waiting = shown.filter((f) => f.stage === "committee" && !f.parentId);
-  const acked = waiting.filter((f) => f.history.some((h) => h.action === "Acknowledged by the committee"));
-  const canRaise = r.member || state.groups.some((g) => (access.leads.has(g.id) || g.assistants?.some((a) => a.personId === me.id)) && g.kind === "department");
+  const acked = waiting.filter((f) => f.byId !== me.id && f.history.some((h) => h.action === "Acknowledged by the committee"));
+  const canRaise = r.member || state.groups.some((g) => (access.leads.has(g.id) || g.memberIds.includes(me.id) || g.assistants?.some((a) => a.personId === me.id)) && g.kind === "department");
   const step = (f: (typeof all)[number], patch: Partial<(typeof all)[number]>, action: string, log: string) => { put("funds", { ...f, ...patch, history: [...f.history, { at: nowISO(), byId: me.id, action, note: note.trim() || undefined }] }, log); setNote(""); toast(action); };
   return (
     <Panel title={<span className="flex items-center gap-2"><Banknote size={17} className="text-brand" /> Budgets and requests for funds</span>}
@@ -170,10 +172,10 @@ function Budgets({ e }: { e: ChurchEvent }) {
               <Link href={`/funds?id=${f.id}`} className="min-w-[10rem] flex-1"><b className="block text-[14px] font-medium">{f.title}</b><span className="text-[12.5px] text-muted">{state.groups.find((g) => g.id === f.groupId)?.name ?? "Committee"} · {nameOf(f.byId)}</span></Link>
               <b className="num">{money(linesTotal(f.lines))}</b>
               {f.parentId ? <Badge tone="good">Combined</Badge> : <Badge tone={stageTone(f)}>{stageLabel(state, f)}</Badge>}
-              {reviews && atCommittee && (
+              {atCommittee && moves(f) && (
                 <span className="flex flex-wrap gap-1">
                   <Button variant="primary" className="py-1.5 text-[13px]" onClick={() => step(f, { stage: firstStage(state), returnedFrom: undefined, returnedTo: undefined }, f.returnedTo === "committee" ? "Clarified by the committee and sent again to finance" : "Approved by the committee and sent to church finance", `approved ${f.title} at committee level`)}><Send size={13} /> {f.returnedTo === "committee" ? "Resend" : "Approve"}</Button>
-                  {!f.returnedTo && !ok && <Button className="py-1.5 text-[13px]" onClick={() => step(f, {}, "Acknowledged by the committee", `acknowledged the ${f.title} budget`)}><Check size={13} /> Hold to combine</Button>}
+                  {!f.returnedTo && !ok && reviews && <Button className="py-1.5 text-[13px]" onClick={() => step(f, {}, "Acknowledged by the committee", `acknowledged the ${f.title} budget`)}><Check size={13} /> Hold to combine</Button>}
                   <Button className="py-1.5 text-[13px]" aria-label="Send back to the person who raised it" onClick={() => { if (!note.trim()) return toast("Write a note below first"); step(f, { stage: "returned", returnedFrom: "committee", returnedTo: "initiator" }, "Sent back by the committee", `sent back the ${f.title} budget`); }}><CornerUpLeft size={13} /></Button>
                 </span>
               )}

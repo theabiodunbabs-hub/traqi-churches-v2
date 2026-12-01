@@ -6,7 +6,8 @@ import { defaultJourney } from "./journey";
 import { DEFAULT_TEMPLATES } from "./templates";
 import type {
   Announcement, Attendance, Away, ChurchEvent, ChurchProfile, ClassSession, Enrolment, FollowCase, Group, Headcount, Invite, Lodgement,
-  Meeting, MessageTemplate, Person, Programme, Registration, ServiceCount, Transfer, WelfareRequest, Wish, AppFeedback, PrayerRequest, DownloadLog, Outreach, OutreachContact, Challenge, ChurchInvite, FundRequest, CounselRequest, EventNote, Rsvp } from "./types";
+  Meeting, MessageTemplate, Person, Programme, Registration, ServiceCount, Transfer, EventChallenge, Equipment, WelfareRequest, Wish, AppFeedback, PrayerRequest, DownloadLog, Outreach, OutreachContact, Challenge, ChurchInvite, FundRequest, CounselRequest, EventNote, Rsvp } from "./types";
+import type { InviteFaces, InviteFeed } from "./invites";
 
 function rng(seed: number) {
   return () => {
@@ -329,6 +330,31 @@ export function buildMore({ people, groups, P, cases, dayISO, stampISO }: Input)
   guestsOut.forEach((name, i) => registrations.push({ id: id("rg"), eventId: "ev-youth", name, phone: `+234 81${i} 555 ${String(1000 + i * 111).slice(0, 4)}`, guests: 0, days: events[0].days,
     answers: { q1: "L", q2: i % 3 === 0 ? "Yes" : "No", q3: "", gender: i % 2 ? "Female" : "Male", location: ["Ibadan", "Abeokuta", "Yaba", "Ikeja"][i % 4] }, ticket: `RI26-${String(59 + i).padStart(5, "0")}`, email: i % 2 ? undefined : `${name.split(" ")[0].toLowerCase()}@example.com`, status: "confirmed", checkins: [], at: stampISO(-24 * (6 - (i % 5))) }));
 
+  // Who invited them: some by link, some by a typed name, a few still waiting or direct
+  const byCode = (p: Person) => ({ inviteAsked: true, invitedById: p.id, invitedVia: "link" as const, invitedByName: `${p.firstName} ${p.lastName}` });
+  const inviters = [P.worker, P.choir, P.member, P.usher, P.media, P.protocol];
+  registrations.forEach((r, i) => {
+    if (i % 5 === 4) return; // registered before invites began
+    const who = inviters[[0, 0, 1, 0, 2, 1, 3, 0, 4, 1, 5, 2][i % 12]];
+    if (r.personId === who.id) { r.inviteAsked = true; return; }
+    if (i % 11 === 7) { Object.assign(r, { inviteAsked: true }); return; }
+    if (i % 13 === 9) { Object.assign(r, { inviteAsked: true, invitedByName: "Sister Bisi" }); return; }
+    Object.assign(r, i % 4 === 2 ? { ...byCode(who), invitedVia: "exact" } : byCode(who));
+  });
+  // Close matches waiting for the member and the worker to say Yes or No
+  ([[58, P.member], [60, P.worker]] as const).forEach(([n, p]) => {
+    const r = registrations[n]; if (!r) return;
+    const typed = `${p.firstName.slice(0, -1)} ${p.lastName}`;
+    Object.assign(r, { inviteAsked: true, invitedById: undefined, invitedVia: undefined, invitedByName: typed, inviteAsk: { personId: p.id, name: `${p.firstName} ${p.lastName}`, typed, status: "waiting", at: stampISO(-20) } });
+  });
+
+  // Three invite challenges on the youth conference
+  const eventChallenges: EventChallenge[] = [
+    { id: "ec1", eventId: "ev-youth", name: "Week 1 challenge", description: "Invite as many friends as you can this week.", start: dayISO(-6), end: dayISO(1), target: 40, prize: "A study Bible", includeDirect: false, status: "open", createdById: P.media.id, at: stampISO(-24 * 6) },
+    { id: "ec2", eventId: "ev-youth", name: "Youth challenge", start: dayISO(-14), end: dayISO(14), target: 60, prize: "Conference T-shirt", includeDirect: true, status: "open", createdById: P.outreach.id, at: stampISO(-24 * 14) },
+    { id: "ec3", eventId: "ev-youth", name: "Grand challenge", description: "From the first registration to the last day.", start: dayISO(-10), end: dayISO(40), target: 500, prize: "Dinner with the pastors", includeEarlier: true, status: "open", createdById: P.media.id, at: stampISO(-24 * 10) },
+  ];
+
   // ---------- Finance ----------
   const counts: ServiceCount[] = [];
   const lodgements: Lodgement[] = [];
@@ -456,6 +482,23 @@ export function buildMore({ people, groups, P, cases, dayISO, stampISO }: Input)
       lines: [fl("l1", "Hotel nights", 4, 55000), fl("l2", "Airport pickups and drops", 4, 15000), fl("l3", "Honorarium gifts", 2, 50000)], stage: "committee",
       history: [h(-20, P.protocol.id, "Sent to the Rise: Youth Conference 2026 committee"), h(-10, P.outreach.id, "Acknowledged by the committee")], payments: [] },
   ];
+  // Equipment: listed, waiting for a head, a suggested change, and one with no head to decide
+  const worker = (gid: string) => groups.find((g) => g.id === gid)?.memberIds.find((id) => !groups.find((g) => g.id === gid)!.leaderIds.includes(id)) ?? P.worker.id;
+  const eq = (id: string, groupId: string, byId: string, name: string, more: Partial<Equipment> = {}): Equipment => ({ id, groupId, byId, at: stampISO(-24 * 30), name, status: "approved", history: [h(-24 * 30, byId, "Added")], ...more });
+  const equipment: Equipment[] = [
+    eq("eq1", "g-media", P.media.id, "Canon EOS R6 camera", { note: "Main camera for Sunday services", model: "EOS R6 Mark II", serial: "0331204417", condition: "Good", quantity: 1, location: "Media room, cabinet 2", cost: 3200000, warranty: dayISO(200) }),
+    eq("eq2", "g-media", P.media.id, "Sony FE 24-70mm lens", { model: "SEL2470GM2", condition: "Good", quantity: 1, cost: 2450000,
+      pending: { byId: worker("g-media"), at: stampISO(-8), next: { name: "Sony FE 24-70mm lens", model: "SEL2470GM2", condition: "Needs repair", quantity: 1, cost: 2450000, note: "Autofocus sticks since Sunday" } } }),
+    eq("eq3", "g-media", worker("g-media"), "Streaming laptop", { status: "pending", note: "Dell for the livestream", model: "XPS 15", at: stampISO(-20), history: [h(-20, worker("g-media"), "Added")] }),
+    eq("eq4", "g-choir", P.choir.id, "Yamaha PSR-SX900 keyboard", { note: "Used at every service", model: "PSR-SX900", condition: "Good", quantity: 1, location: "Choir stand", cost: 1850000 }),
+    eq("eq5", "g-choir", P.choir.id, "Choir robes", { quantity: 30, condition: "Fair", rows: [{ label: "Colour", value: "Burgundy and gold" }] }),
+    eq("eq6", "g-technical", P.technical.id, "Behringer X32 mixer", { model: "X32 Producer", condition: "Good", quantity: 1, location: "Sound booth", cost: 1400000 }),
+    eq("eq7", "g-technical", P.technical.id, "Old 8-channel mixer", { status: "retired", condition: "Not working", history: [h(-24 * 30, P.technical.id, "Added"), h(-24 * 4, P.technical.id, "Retired")] }),
+    eq("eq8", "g-protocol", P.protocol.id, "Two-way radios", { quantity: 6, condition: "Good", location: "Protocol desk" }),
+  ];
+  // A member's budget, waiting for the Media head
+  funds.push({ id: "fr9", byId: worker("g-media"), at: stampISO(-12), title: "Lens repair", purpose: "The 24-70mm lens no longer focuses.", groupId: "g-media", category: "Equipment", lines: [fl("l1", "Autofocus motor repair", 1, 95000)],
+    equipmentIds: ["eq2"], equipmentPurpose: "repair", equipment: [{ id: "eq2", name: "Sony FE 24-70mm lens", model: "SEL2470GM2", condition: "Good", quantity: 1 }], stage: "department", history: [h(-12, worker("g-media"), "Sent to the head of Media")], payments: [] });
   // Counselling requests: one waiting on the PA, one scheduled, one referred
   const counsel: CounselRequest[] = [
     { id: "cs1", personId: P.member.id, at: stampISO(-20), urgency: "soon", description: "My wife and I keep arguing about money and it's affecting the children. We'd like to talk to a pastor together.", tags: ["Marriage", "Finances"], status: "new", log: [{ at: stampISO(-20), byId: P.member.id, text: "Asked for counselling" }] },
@@ -496,7 +539,7 @@ export function buildMore({ people, groups, P, cases, dayISO, stampISO }: Input)
     collections: {
       meetings, headcounts, attendance: [...attendance, ...classAttendance], away, welfare, programmes, sessions, enrolments, events, registrations,
       counts, lodgements, transfers, templates, announcements, wishes, invites, appFeedback, prayers, downloads, outreaches, outreachContacts, challenges, churchInvites, funds, counsel,
-      eventNotes, rsvps,
+      eventNotes, rsvps, eventChallenges, equipment, inviteFeed: undefined as InviteFeed | undefined, inviteFaces: {} as InviteFaces,
     },
   };
 }
@@ -516,5 +559,9 @@ export const emptyCollections = () => ({
   counts: [] as ServiceCount[], lodgements: [] as Lodgement[], transfers: [] as Transfer[], templates: DEFAULT_TEMPLATES.map((t) => ({ ...t })) as MessageTemplate[],
   announcements: [] as Announcement[], wishes: [] as Wish[], invites: [] as Invite[], appFeedback: [] as AppFeedback[],
   prayers: [] as PrayerRequest[], downloads: [] as DownloadLog[], outreaches: [] as Outreach[], outreachContacts: [] as OutreachContact[], challenges: [] as Challenge[], funds: [] as FundRequest[], counsel: [] as CounselRequest[], churchInvites: [] as ChurchInvite[],
-  eventNotes: [] as EventNote[], rsvps: [] as Rsvp[],
+  eventNotes: [] as EventNote[], rsvps: [] as Rsvp[], eventChallenges: [] as EventChallenge[], equipment: [] as Equipment[],
+  /** Invite questions waiting on the signed-in person and recent credits (live: read from the database, never saved). */
+  inviteFeed: undefined as InviteFeed | undefined,
+  /** Whose picture is on which event's invite (live: only mine, kept by the database, never saved from here). */
+  inviteFaces: {} as InviteFaces,
 });

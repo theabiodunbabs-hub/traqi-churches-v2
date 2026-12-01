@@ -230,7 +230,7 @@ export function EventEditor({ e: initial, onSave, onAutosave, onDiscard, publish
           </div>
           <Field label="Link" hint={slugOk ? "Letters, numbers and dashes. Changing it after sharing breaks the old link." : "Another event already uses this link."}>
             <div className={cx("flex items-center overflow-hidden rounded-xl ring-1", slugOk ? "ring-line" : "ring-alert")}>
-              <span className="shrink-0 bg-page px-3 py-2.5 text-[14px] text-muted">traqi.space/{state.church.slug}/</span>
+              <span className="shrink-0 bg-page px-3 py-2.5 text-[14px] text-muted">traqi.church/{state.church.slug}/</span>
               <input className="min-w-0 flex-1 bg-surface px-2 py-2.5 text-[15px] outline-none" value={e.slug} onChange={(x) => set("slug", slugify(x.target.value) || x.target.value.toLowerCase())} />
               <button type="button" onClick={() => set("slug", slugify(e.title))} className="shrink-0 px-3 text-[13px] font-medium text-brand">From title</button>
             </div>

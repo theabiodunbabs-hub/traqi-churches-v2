@@ -64,11 +64,11 @@ export default function Profile() {
         <div className="hero relative h-24 rounded-none md:h-28" aria-hidden />
         <div className="px-6 pb-6 md:px-8 md:pb-8">
           <div className="-mt-12 flex flex-col gap-4 md:flex-row md:items-end">
-            <button type="button" disabled={!canEdit} onClick={() => photo.current?.click()} className="group relative w-fit rounded-full ring-[5px] ring-surface" aria-label={canEdit ? "Change photo" : undefined}>
+            <button type="button" disabled={!canEdit} onClick={() => photo.current?.click()} className="group relative w-fit rounded-full ring-[5px] ring-surface" aria-label={canEdit ? "Change photo (up to 10 MB)" : undefined} title={canEdit ? "Change photo (up to 10 MB)" : undefined}>
               <Avatar person={p} size={96} />
               {canEdit && <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 text-white opacity-0 transition group-hover:opacity-100"><Camera size={22} /></span>}
             </button>
-            <input ref={photo} type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) { updatePerson(p.id, { photo: await uploadImage(f, "photo", 400) }, p.id === me.id ? "self" : undefined); toast("Photo updated"); } }} />
+            <input ref={photo} type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) { try { updatePerson(p.id, { photo: await uploadImage(f, "photo", 512) }, p.id === me.id ? "self" : undefined); toast("Photo updated"); } catch (x) { toast(x instanceof Error ? x.message : "That picture didn't work."); } } }} />
             <div className="min-w-0 flex-1 md:pt-14">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="font-display text-[30px] font-semibold leading-tight tracking-tight">{fullName(p)}</h1>

@@ -5,7 +5,7 @@
 
 **Follow every person from their first visit to leadership, and give every pastor a clear view of the people in their care.**
 
-![Version](https://img.shields.io/badge/spec-v7.4-4F46E5) ![Stack](https://img.shields.io/badge/Next.js-15-black) ![React](https://img.shields.io/badge/React-19-61DAFB) ![DB](https://img.shields.io/badge/Supabase-Postgres-3ECF8E) ![Tests](https://img.shields.io/badge/tests-119%20passing-22C55E)
+![Version](https://img.shields.io/badge/spec-v12.0-4F46E5) ![Stack](https://img.shields.io/badge/Next.js-15-black) ![React](https://img.shields.io/badge/React-19-61DAFB) ![DB](https://img.shields.io/badge/Supabase-Postgres-3ECF8E) ![Tests](https://img.shields.io/badge/tests-119%20passing-22C55E)
 
 </div>
 
@@ -441,6 +441,52 @@ flowchart LR
 ```
 - **Ticket prefix**: e.g. `CH26`, taken from the title and year when left blank.
 
+### 9.2b Invite links (round 10)
+
+Everyone with a login has one **invite name** (`people.invite_code`), unique in their church, for all its events: `traqi.church/heirs/rise-2026/tunde`. It's given by the database when the account is first linked, and never changes or is used again (`invite_codes` keeps every name ever given).
+
+```mermaid
+flowchart TB
+  S[Registration submitted] --> L{Came with<br/>an invite link?}
+  L -->|yes, not their own| CR[Credit: link]
+  L -->|no| T{Typed a name?}
+  T -->|blank| D[Direct]
+  T -->|exactly one person| CE[Credit: exact, with a notice]
+  T -->|one closest, score 0.5 or more| ASK["Ask them: You invited Ada Obi.<br/>Yes or No? Direct meanwhile"]
+  T -->|a tie, nobody, or themselves| D
+  ASK -->|Yes| CC[Credit: confirmed]
+  ASK -->|No| D
+```
+
+| ID | Requirement |
+|---|---|
+| INV-1 | Invite name: the first name, then surname letters one at a time until free, then a number (`tunde`, `tundea`, `tundead`, … `tundeadebayo2`). No accents, spaces or punctuation; reserved words are skipped. Same rule in `src/lib/invite-code.ts`. |
+| INV-2 | **Which link** (`src/lib/invite-link.ts`): signed in, anywhere (Home, event page, ticket, Register someone else): their own. The management **Share** tab, its images and QR code: the official link (`NEXT_PUBLIC_SITE_URL`, lower case, no name). Not signed in: the link they came with. |
+| INV-3 | The inviter is the form's last field: locked with a link; otherwise plain typing (no search, no auto-complete, placeholder "Chucks Adeyemi"). Matching happens in the database after submitting (`invite_attrib`, `pg_trgm`). The form sends only a code or the typed text. |
+| INV-4 | Names match without capitals, accents, punctuation or order. People with no login can be credited; a close match is asked at their first sign-in. |
+| INV-5 | Your own link or name doesn't count for you. The first inviter stays. People registered together share it (except someone who is the inviter). |
+| INV-6 | Stored on the registration: `inviteAsked`, `invitedById`, `invitedVia` (link, exact, confirmed, manager), `invitedByName`, `inviteAsk`. Saving a registration from the app can't change them (`registrations_invite_guard`). |
+| INV-7 | `answer_invite`: only the person asked, once, logged. `set_inviter`: the committee and editors correct it, logged. No public name search. |
+| INV-8 | The registrations list (with filters), downloads, the door, walk-ins and the briefing show who invited each person. |
+| INV-9 | **Face card:** a member's picture on their invite page, the link preview (`[inviter]/opengraph-image`) and their share pictures. Private until they share that event's invite (copy, WhatsApp, picture); then on for that event only, if they have a picture. Someone guessing a link sees the picture only if its owner already made it public for that event. The picture a member uploads may be up to 10 MB (it's shrunk before saving). They can switch it off per event (`invite_faces`) and choose a circle or a rounded square (`prefs.inviteFrame`). Never on official images. |
+| INV-10 | **Landscape invite** (Share tab, 1920 x 1080): the flyer whole on the left (else the first picture or slide, else the title, date and colours); on the right the official link on top, a very big QR code, and "Scan to register" beneath. Three themes to choose from: Cinematic, Editorial, Bold (`landscapeLook`). |
+| INV-11 | Phone fields say "include country code" (+234 803 123 4567) and every typed field has a placeholder. Registrations keep numbers with the church's country code; matching stays on the last 10 digits (`intl_phone`, `phone_key`, `src/lib/phone.ts`). |
+| INV-12 | Inside the app, live registrations go through the database functions too, so tickets and inviters are always worked out there. |
+
+### 9.2c Invite challenges (round 11)
+
+Separate from the soul-winning Challenge. Many per event (`event_challenges`), each with a name, dates, target, prize, `includeDirect` (default off), `includeEarlier` and status.
+
+| ID | Requirement |
+|---|---|
+| CHL-1 | Create or edit: whoever can create or edit the event (`event_editor`: pastorate, admin, `events.manage`, Media head, creator, approved co-organisers, committee heads, landing right). Enforced by RLS. |
+| CHL-2 | The whole church sees the boards: names and departments only (`event_leaderboard`). |
+| CHL-3 | Confirmed registrations only. One registration counts in every challenge whose dates it falls in. Ties share a rank, earliest first. |
+| CHL-4 | Most registered is live; Most checked in waits for the event to begin. Also: trend, departments, conversion, Excel. |
+| CHL-5 | `includeDirect` is set only in the challenge editor and applied on the server. |
+| CHL-6 | Direct analysis by kind (before invites began, left blank, not matched, said No, waiting, walk-in): totals for everyone, names and corrections for the committee and editors. |
+| CHL-7 | Home: a card per open challenge with rank, count and the person's link (`my_challenges`). |
+
 ### 9.3 Committee
 
 ```mermaid
@@ -480,7 +526,7 @@ flowchart LR
   RET --> CL[Closed]
 ```
 
-The database enforces this order (`fund_event_guard`): event requests can't skip the committee, and only the Lead Pastor gives the final approval.
+The database enforces this order (`fund_guard`, round 12): event requests can't skip the committee, and only the Lead Pastor gives the final approval. A committee with no reviewer (besides whoever raised the request) goes to the admin, who decides or passes it on.
 
 ### 9.4b Members register through the event page (and join Traqi)
 
@@ -565,7 +611,28 @@ flowchart LR
 - Offering types are defined by the pastor; a project can have a target. Ushers count only the types marked for them.
 - Income can be recorded per branch or at HQ.
 
-### 10.2 Fund requests (non-event)
+### 10.2 Fund requests
+
+**Head of department first (round 12).** A request a member raises for a department starts at `department`:
+
+```mermaid
+flowchart LR
+  M[Member raises it<br/>for a department] --> H{Head of department<br/>the admin if none}
+  HD[Head raises it] --> R
+  H -->|send back| M
+  H -->|decline| X[Declined]
+  H -->|church finance| R[The church's route below]
+  H -->|event committee| C[Committee → finance → Lead Pastor]
+```
+
+| ID | Requirement |
+|---|---|
+| FND-1 | Everyone in a department (heads, assistants, members, units) can raise a request for it; anyone who isn't its head goes to the head first. |
+| FND-2 | Nobody moves on their own request at any stage. If nobody else is left at that stage, the next in line does it. |
+| FND-3 | `fund_guard` checks every insert and update: the starting stage, each step and who takes it, what was asked for (changeable only after it's sent back, by whoever raised it), payments, the report, and the history (append only). |
+| FND-4 | A request may refer to approved equipment (`equipmentIds`, `equipmentPurpose`) and keeps a copy of each item. |
+| FND-5 | Whoever has handled a request can still see it. |
+| FND-6 | `delegatedToId`: when the admin stands in for a missing head or reviewer, they can pass it to the right person. |
 
 The church picks one of three **routes**:
 
@@ -578,6 +645,36 @@ The church picks one of three **routes**:
 - A request has line items (quantity × unit, department, receipt), a date or timeline it's needed by, and can be a refund of money already spent.
 - It can be paid in parts, then **retired** with a spending report and any money returned, then closed.
 - Finance can be limited to named **reviewers**, and balances can be hidden from the finance team. Budgets can be set per department.
+
+---
+
+### 10.3 Equipment (round 12)
+
+`equipment` (church, department, status, who added it, data). Ministry › Equipment, and a tab on each department.
+
+```mermaid
+stateDiagram-v2
+  [*] --> pending: member adds
+  [*] --> approved: head adds
+  pending --> approved: head approves
+  pending --> returned: sent back
+  returned --> pending: sent again
+  pending --> rejected
+  approved --> approved: member's change waits for the head, the head's is at once
+  approved --> retired
+  retired --> approved: listed again
+```
+
+| ID | Requirement |
+|---|---|
+| EQP-1 | Name, brief note, then "Add more details": model and serial number, size, condition, quantity, location, cost, warranty, photo, own rows. Placeholders follow the department's tag, then its name. |
+| EQP-2 | A member's item or change waits for the head; the old version stays until then (`data.pending`). Enforced by `equipment_guard`. |
+| EQP-3 | Retired, never deleted (no delete policy). Everything is in the activity log (`equipment_log`). |
+| EQP-4 | Seen by the department (and its units), its heads, finance, the pastorate and the admin. |
+
+### 10.4 When there is no head (round 12)
+
+`headFor` (`src/lib/heads.ts`) and `head_for` in the database: the unit's head, else its department's head, else the admins, else the Lead Pastor, else a pastor; never whoever raised it. Used for equipment, the department stage and committees with no reviewer. The same idea applies to joining a department (admin as well as pastors), welfare minutes (a department or the Welfare team with no head) and assigning first-timers (no follow-up head).
 
 ---
 
@@ -681,6 +778,9 @@ gantt
 | `/signup` · `/start` · `/join` | Start a church; find and join one (smart search tolerates initials and typos) | `create_church`, `find_churches`, `join_church` |
 | `/c/[church]` | Church page: welcome, services, map, contacts, socials, live stream, events | `church_page` |
 | `/[church]/[event]` (`/e/…` still works) | Event landing page and step-by-step registration with a ticket per person | `event_page`, `register_event` |
+| `/[church]/[event]/[inviter]` | Someone's invite link, with their picture if they share it. An unknown name shows the normal event page | `event_invite_card` (full name and shared picture only), `event_page` |
+| `/[church]/[event]/here` | Check-in at the venue with a printed or screen code | `venue_checkin_find`, `venue_checkin` |
+| `/[church]` | The church's page, a scroll presentation (`/c/[church]` points to it) | `church_page` |
 | `/welcome` · `/display/welcome` | First-timer form with consent; projector QR | `welcome_first_timer` (write only) |
 | `/update` | Members confirm their phone with a code, then fill in missing details | code-verified |
 | `/checkin/[church]` · `/display/checkin` | Service check-in | `checkin_public` |
@@ -716,6 +816,10 @@ erDiagram
   PROGRAMMES ||--o{ ENROLMENTS : enrols
   EVENTS ||--o{ REGISTRATIONS : receives
   EVENTS ||--o{ EVENT_NOTES : "committee notes"
+  EVENTS ||--o{ EVENT_CHALLENGES : "invite challenges"
+  PEOPLE ||--o{ INVITE_CODES : "invite name"
+  PEOPLE ||--o{ REGISTRATIONS : invites
+  GROUPS ||--o{ EQUIPMENT : owns
   EVENTS ||--o{ FUND_REQUESTS : budgets
   PEOPLE ||--o{ WELFARE_REQUESTS : needs
   WELFARE_REQUESTS ||--o{ WELFARE_MINUTES : minuted
@@ -736,8 +840,8 @@ erDiagram
 | Follow-up & outreach | `followup_cases`, `followup_contacts`, `outreaches`, `outreach_contacts`, `challenges` |
 | Gatherings | `meetings`, `attendance_records`, `headcounts`, `absences`, `meeting_rsvps` |
 | Classes | `programmes`, `class_sessions`, `enrolments` |
-| Events | `events`, `registrations`, `event_notes` |
-| Money | `service_counts`, `lodgements`, `transfers`, `fund_requests` |
+| Events | `events`, `registrations`, `event_notes`, `event_challenges`, `invite_codes` and `invite_faces` (server only) |
+| Money | `service_counts`, `lodgements`, `transfers`, `fund_requests`, `equipment` |
 | Care | `welfare_requests`, `welfare_minutes`, `counsel_requests`, `counsel_private`, `prayer_requests` |
 | Communication | `message_templates`, `announcements`, `wishes`, `church_invites`, `email_log` |
 | Audit & feedback | `download_log`, `app_feedback` |
@@ -754,7 +858,10 @@ Committee, duty teams, check-in link and day plans live inside `events.data`. Ea
 | Care | `welfare_staff`, `is_welfare_head`, `counsel_pastor`, `counsel_helper`, `sees_prayers` |
 | Events | `event_page`, `register_event`, `new_ticket`, `event_ticket_prefix`, `next_event_ticket`, `events_publish_guard`, `event_feedback`, `committee_picker`, `on_committee`, `committee_can`, `on_duty`, `event_checkin_staff`, `event_manager` |
 | Check-in | `checkin_public`, `start_session`, `checkin_open`, `checkin_find`, `checkin_do`, `checkin_mark`, `checkin_walkin`, `checkin_stats`, `checkin_guard`, `door_reg` |
-| Finance | `finance_staff`, `fund_event_guard` |
+| Invites | `invite_code_for`, `event_inviter`, `event_invite_card`, `my_invite_code`, `my_invite_card`, `my_faces`, `share_my_face`, `set_my_face`, `invite_attrib`, `my_invite_asks`, `answer_invite`, `set_inviter`, `invite_people`, `event_editor`, `intl_phone`, `phone_key` |
+| Invite challenges | `event_leaderboard`, `my_challenges`, `challenge_rows`, `challenge_regs`, `event_challenge_guard` |
+| Standing in for a head | `head_for`, `acts_as_head`, `is_head_of`, `group_has_head`, `committee_for`, `acts_for_committee`, `church_role_people` |
+| Finance & equipment | `finance_staff`, `fund_guard`, `fund_start`, `fund_finance`, `fund_pastors`, `equipment_guard`, `equipment_log` |
 | Guards | `people_self_guard`, `role_change_guard`, `role_perm_guard` |
 | Email & owner | `email_recipients`, `email_summary`, `email_event_reminders`, `lagos_today`, `owner_stats`, `set_church_verified` |
 
@@ -771,6 +878,11 @@ Committee, duty teams, check-in link and day plans live inside `events.data`. Ea
 | `0012_round4` | Round 4: faster sign-in, service jobs, auto-assign, challenges, invitations, funds, counselling, finance roles |
 | `0013_event_management` | Round 5: committees, tickets, check-in RPCs, budget guard, `event_notes`, `meeting_rsvps` (also `traqi-database-round-5.sql`) |
 | `0015_event_member_join` | Round 7: `event_member_status` and `register_event_member` (also `traqi-database-round-7.sql`) |
+| `0016_round8` | Round 8: members join as Member, one Sunday code, worker requests, event page media, ticket types, check-in at the venue, church page (also `traqi-database-round-8.sql`) |
+| `0017_round9` | Round 9: members keep access, removed entries erased after 30 days, smarter first-timer form, 15 MB videos (also `traqi-database-round-9.sql`) |
+| `0018_round10` | Round 10: invite names and links, who invited whom, face cards, phone numbers with country code (also `traqi-database-round-10.sql`) |
+| `0019_round11` | Round 11: `event_challenges` and the boards (also `traqi-database-round-11.sql`) |
+| `0020_round12` | Round 12: `equipment`, `fund_guard`, standing in for a missing head (also `traqi-database-round-12.sql`) |
 | `0014_event_form_names` | Round 6: `register_event` saves first and last name and the alternative number, and requires email (also `traqi-database-round-6.sql`) |
 
 ---
@@ -820,7 +932,7 @@ Always run the database update **before** deploying code that needs it. Each rou
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project address | Live mode |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key (safe to be public) | Live mode |
 | `NEXT_PUBLIC_APP_URL` | Live address for links in emails | Email |
-| `NEXT_PUBLIC_SITE_URL` | Share picture address | Landing page |
+| `NEXT_PUBLIC_SITE_URL` | The live address (`https://traqi.church`): official event links, QR codes and share pictures | Events, landing page |
 | `NEXT_PUBLIC_DEMO_URL` | Optional "Try the sample church" button | Landing page |
 | `SUPABASE_SECRET_KEY` | Server-only secret key | Scheduled emails |
 | `CRON_SECRET` | Authenticates Vercel Cron | Scheduled emails |
@@ -841,6 +953,10 @@ Without the two Supabase values the app runs in **demo mode**.
 | `tests/event-join.test.ts` | Names from Google, the return link, answering Gender from "I am", a ticket open the first time only |
 | `tests/birthday.test.ts` | Day-month birthdays, 29 February, years staff record, days to the next birthday |
 | `tests/live.test.ts` + `db-columns.json` | Every saved field is a real database column |
+| `tests/invites.test.ts` | Invite names, which link is copied for each role and place, matching (exact, close, swapped, tie, none), answers and corrections, phone numbers, placeholders, landscape themes |
+| `tests/challenges-equipment.test.ts` | Boards and overlapping challenges, who runs them, equipment steps, fund stages, the admin standing in |
+| `tests/sql/*.test.ts` | **The real migrations in an in-memory Postgres (PGlite):** backfill, names never reused, privacy rules per role, forged stages refused, each file run twice, round files equal to the migrations, the demo church loads |
+| `tests/titles.test.ts` | Reading titles on import (Head Usher, Asst. Choir Lead) |
 | `tests/setup.test.ts` · `tests/theme.test.ts` | Church setup, reserved slugs, colour contrast |
 | `scripts/demo-church.test.ts` | Builds the Graceville demo SQL, the removal SQL and the logins JSON, and checks each persona's view |
 
@@ -865,7 +981,7 @@ Both are safe to run more than once and need rounds 5–7 first. The content fil
 src/app            screens (Next.js App Router): (app)/ signed-in, public routes, api/cron
 src/components     shell, UI kit, feature components
 src/lib            types, rules (access, domain, funds, event-mgmt, journey), store, live sync, seed data, email
-supabase/          database migrations 0001 → 0015
+supabase/          database migrations 0001 → 0020
 tests/ scripts/    unit tests, demo church builder
 preview/           single-file click-through preview (npm run preview:build)
 ```
@@ -876,6 +992,11 @@ preview/           single-file click-through preview (npm run preview:build)
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-11-30 | 12.0 | **Round 12: equipment and budgets.** Departments list what they own (members' items and changes wait for the head); budgets refer to listed items with a copy kept; every request a member raises for a department goes to its head first; nobody moves on their own request; the admin stands in or passes it on where a head or committee reviewer is missing (also joining a department, welfare minutes, first-timer assignment). `fund_guard` replaces `fund_event_guard` and checks every stage of every request. Migration 0020. |
+| 2026-11-30 | 11.0 | **Round 11: invite challenges.** Many per event, two boards, trend, departments, conversion, direct invite analysis, Excel, Home cards. Boards are worked out in the database without contact details. Migration 0019. |
+| 2026-11-30 | 10.0 | **Round 10: invite links.** One invite name per login, who invited each registration worked out in the database, "Yes or No?" for close names, corrections by the committee, the rule for which link is copied, face cards (a member's picture on their invite, with a switch and two frames), the landscape invite in three themes, phone numbers with country codes and placeholders on every typed field. Link previews now draw WebP flyers. The square share picture no longer overlaps its QR code. SQL tests on the real migrations. Migration 0018. |
+| 2026-11-30 | 9.0 | **Round 9.** Members keep access from every channel; "Not confirmed" notice; remove an entry with a reason (restorable for 30 days); smarter first-timer form; department members are Workers and heads are Leaders, titles read on import; event pages in three looks (Cinematic, Editorial, Bold) with a colour engine, picture, flyer, carousel or 15 MB video; quick-start event editor. Migration 0017. |
+| 2026-11-30 | 8.0 | **Round 8.** People who join are Members; Follow-up and Membership confirm joiners; one Sunday code (phone, email or Google); worker requests; full-screen registration with ticket types and private links; check-in at the venue (printed and screen codes); event media removed 14 days after; the church page at `traqi.church/{church}`. Migration 0016. |
 | 2026-11-23 | 7.4 | **Demo add-ons for an existing Graceville demo.** `traqi-demo-add-family-life-login.sql` adds only the Family Life head's sign-in; `traqi-demo-add-family-life.sql` (built by `scripts/demo-family-life.mjs`) adds the Family Life demo content to a demo already in the database, matching people by name and phone and keeping anything edited while testing. No change to the app or schema. |
 | 2026-11-23 | 7.4 | **Registration fixes and working share buttons.** Both choices ask in person or online first (members then continue with Google). A member already in the church but not registered gets the form, with a plain **Register** button; only people already registered go straight to Home. The register panel scrolls on its own so long forms are never cut off. Copy link (the event link) and Image now work everywhere, with fallbacks for in-app browsers and phones; tickets and certificates save the same way. |
 | 2026-11-23 | 7.3 | **Simpler member choice on event registration.** No question above the choices: **A member of {church}** ("Continue here") and **Invited**. The Google step says only "Continue registration with your Google account. This also creates an account for you if you don't have one." |

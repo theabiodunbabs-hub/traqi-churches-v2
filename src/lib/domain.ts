@@ -10,6 +10,8 @@ import { addDays, at, lastSunday } from "./seed-more";
 import { daysToBirthday, fullName, hoursSince, todayLagos } from "./format";
 import { actionsFor } from "./funds";
 import { kindOf } from "./journey";
+import { demoFeed } from "./invites";
+import { waitsOn } from "./equipment";
 import { hasUploads, mediaRemovedOn } from "./event-page";
 import { DUTY_LABEL, myEventDuties, nextDate, rsvpId } from "./event-mgmt";
 
@@ -141,11 +143,13 @@ export function nextStage(w: WelfareRequest): WelfareRequest["stage"] {
 export function welfareAction(state: SeedState, a: Access, w: WelfareRequest): "minute" | "decide" | "deliver" | "assign" | null {
   const limit = state.church.profile?.approvalLimit ?? 100000;
   const ask = Math.max(0, ...w.minutes.map((m) => m.amount ?? 0));
+  // No head to minute it: the admin stands in
+  if ((w.stage === "dept" || w.stage === "welfare") && a.standsInWelfare(w)) return "minute";
   if (w.stage === "dept" && w.deptGroupId && a.leads.has(w.deptGroupId) && !w.private) return "minute";
   if (w.stage === "welfare" && a.isWelfareHead) return "minute";
   if (w.stage === "pastorate" && a.isPastoral) return ask > limit && !a.isLead ? null : "decide";
   if (w.stage === "lead" && a.isLead) return "decide";
-  if (w.stage === "approved" && w.involveWelfare && a.isWelfareHead) return "assign";
+  if (w.stage === "approved" && w.involveWelfare && (a.isWelfareHead || a.standsInWelfare(w))) return "assign";
   if (w.stage === "approved" && !w.involveWelfare && a.isPastoral) return "deliver";
   if (w.stage === "delivering" && (w.assigneeId === a.personId || a.isWelfareHead || a.isPastoral)) return "deliver";
   return null;
@@ -157,7 +161,7 @@ export function welfareVisible(a: Access, w: WelfareRequest) {
   if (a.isPastoral && !w.route.includes("lead")) return true;
   if (a.isWelfareHead && w.route.includes("welfare")) return true;
   if (!w.private && w.route.includes("dept") && w.deptGroupId && a.leads.has(w.deptGroupId)) return true;
-  if (w.assigneeId === a.personId) return true;
+  if (w.assigneeId === a.personId || a.standsInWelfare(w)) return true;
   return w.personId === a.personId || w.raisedById === a.personId;
 }
 /** The person who asked sees status only, never the minutes. */
@@ -332,6 +336,14 @@ export function notificationsFor(state: SeedState, a: Access, me: Person): Note[
       body: `The headline video, carousel and host photos on its page are removed on ${new Date(off).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}. Save any you want to keep. Registrations stay.`,
       href: `/events/${e.id}?edit=1`, tone: "glow", at: new Date(off - 4 * 864e5).toISOString() });
   });
+  // Equipment waiting on me, and mine that moved
+  state.equipment.filter((x) => waitsOn(state, a, x)).forEach((x) => out.push({ key: `eq-${x.id}-${x.status}-${x.pending?.at ?? ""}`, title: x.pending ? "A change to an item needs you to confirm it" : "A new item needs your approval",
+    body: `${x.name} · ${state.groups.find((g) => g.id === x.groupId)?.name ?? ""}`, href: `/equipment?id=${x.id}`, tone: "glow", at: x.pending?.at ?? x.at }));
+  state.equipment.filter((x) => x.byId === me.id && (x.status === "returned" || x.status === "rejected")).forEach((x) => out.push({ key: `myeq-${x.id}-${x.status}`, title: x.status === "returned" ? "Your item was sent back" : "Your item wasn't approved", body: x.name, href: `/equipment?id=${x.id}`, tone: "alert", at: x.history.at(-1)?.at ?? x.at }));
+  // Invites: a close match asks Yes or No; an exact name is credited at once, with a notice
+  const feed = state.inviteFeed ?? demoFeed(state, me.id);
+  feed.asks.forEach((x) => out.push({ key: `ask-${x.regId}`, title: `You invited ${x.name} for ${x.event}. Yes or No?`, body: "Tap to answer on Home.", href: "/today#invites", tone: "glow", at: x.at }));
+  feed.credits.filter((x) => x.via === "exact").slice(0, 5).forEach((x) => out.push({ key: `inv-${x.regId}`, title: `${x.name} registered for ${x.event}`, body: "They said you invited them, so it counts for you.", href: "/today#invites", tone: "good", at: x.at }));
   // Classes tomorrow for teachers and students
   const tomorrow = addDays(new Date(Date.now() + 36e5).toISOString().slice(0, 10), 1);
   state.sessions.filter((s) => s.date === tomorrow && !s.cancelled).forEach((s) => {

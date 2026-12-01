@@ -8,6 +8,7 @@ import { useStore } from "@/lib/store";
 import { liveDesk, newLinkToken, storeDesk, type DoorEvent } from "@/lib/checkin";
 import { DUTY_LABEL, managesTeams, teamOf } from "@/lib/event-mgmt";
 import { daysOf } from "@/lib/events";
+import { attribute, selfIds } from "@/lib/invites";
 import { fullName } from "@/lib/format";
 import type { ChurchEvent, DutyTeam, EventDuty, Registration } from "@/lib/types";
 import { Avatar, Badge, Button, Panel, Toggle, cx, toast } from "./ui";
@@ -32,7 +33,8 @@ export function EventDoor({ e }: { e: ChurchEvent }) {
         const cur = ref.regs.find((x) => x.id === id);
         absorb("registrations", [{ ...(cur ?? ({ id, eventId: e.id, name: r.name, phone: "", guests: 0, days: [], answers: {}, ticket: r.ticket, status: r.status, checkins: [], at: new Date().toISOString(), type: "individual" } as Registration)), checkins: r.checkins, sessions: r.sessions, checkinLog: r.checkinLog }]);
       })
-    : storeDesk({ e, regs: () => ref.regs, meId: me?.id ?? "", nameOf, save: (r, log) => put("registrations", r, log), newId, personByPhone: (p) => findByPhone(p)?.id, day: () => "", session: () => undefined }),
+    : storeDesk({ e, regs: () => ref.regs, meId: me?.id ?? "", nameOf, save: (r, log) => put("registrations", r, log), newId, personByPhone: (p) => findByPhone(p)?.id, day: () => "", session: () => undefined,
+        country: state.church.country, invitedBy: (typed, w) => attribute(state.people, { typed }, selfIds(state.people, w, undefined, state.church.country)) }),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [mode, churchId, e.id, me?.id]);
   return <CheckinDesk event={doorEvent(e, state.church.name, churchId)} desk={desk} />;

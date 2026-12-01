@@ -3,7 +3,7 @@
 import { clearCache, readCache, writeCache } from "./cache";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { LIVE, newId, supabase } from "./supabase";
-import { EMPTY, createChurchV2, joinChurchLive, loadChurch, mergeJoiner as mergeJoinerLive, rowJson, snapshotOf, syncState, type Snapshot } from "./live";
+import { EMPTY, answerInvite as answerInviteLive, myFaces, myInviteAsks, readRegistrations, setMyFace, shareMyFace, setInviter, createChurchV2, joinChurchLive, loadChurch, mergeJoiner as mergeJoinerLive, rowJson, snapshotOf, syncState, type Snapshot } from "./live";
 import { atLeast, firstOfKind, firstStageKey, journeyStages, kindOf, stageView, type Journey } from "./journey";
 import { confirmStage, onClassDone, onEnrolled, onPlaced, onReturned } from "./journey-engine";
 import type { DeptDraft } from "./setup";
@@ -13,13 +13,15 @@ import { accessFor, type Access } from "./access";
 import { autoPick } from "./metrics";
 import { DEFAULT_PROFILE, emptyCollections } from "./seed-more";
 import { DEFAULT_TEMPLATES } from "./templates";
+import { answerDemo, faceKey, setInviterDemo } from "./invites";
+import { inviteCodeFor } from "./invite-code";
 import type { AssistantPerm, Branch, CareNote, Church, ChurchProfile, Contact, Enrolment, FollowStage, Group, PendingContact, PermissionKey, Person, RoleAssignment } from "./types";
 
 /**
  * Demo data layer. Every action here maps to a Supabase call once the
  * database is connected; the shapes match supabase/migrations.
  */
-const DATA_KEY = "traqi-demo-v10";
+const DATA_KEY = "traqi-demo-v11";
 const USER_KEY = "traqi-demo-user";
 
 export type NewPerson = Pick<Person, "firstName" | "lastName" | "gender" | "phone"> & Partial<Person>;
@@ -109,13 +111,23 @@ type Store = {
   drop: <K extends ListKey>(key: K, id: string, log?: string) => void;
   /** Take in items the database already saved (e.g. a check-in done by a server function): shown here, never written back. */
   absorb: <K extends ListKey>(key: K, items: SeedState[K][number][]) => void;
+  /** "You invited Ada Obi. Yes or No?": only the person asked, once. */
+  answerInvite: (regId: string, yes: boolean) => Promise<void>;
+  /** The committee and editors correct who invited someone (undefined: nobody). */
+  correctInviter: (regId: string, person?: { id: string; name: string }) => Promise<void>;
+  /** I've shared my invite for this event: my picture is on for it, unless I've already chosen. Nothing without a picture. */
+  shareFace: (e: { id: string; slug: string }) => void;
+  /** Switch my picture on or off for one event's invite. */
+  setFace: (e: { id: string; slug: string }, on: boolean) => Promise<void>;
+  /** Live: take in an event's registrations as the database has them now. */
+  refreshRegistrations: (eventId: string) => Promise<void>;
   updateChurch: (patch: Partial<Church>, profile?: Partial<NonNullable<Church["profile"]>>, log?: string) => void;
   newId: (prefix: string) => string;
 };
 
 export type ListKey = "meetings" | "headcounts" | "attendance" | "away" | "welfare" | "programmes" | "sessions" | "enrolments" | "events" | "registrations"
   | "counts" | "lodgements" | "transfers" | "templates" | "announcements" | "wishes" | "invites" | "appFeedback" | "prayers" | "downloads"
-  | "outreaches" | "outreachContacts" | "challenges" | "churchInvites" | "funds" | "counsel" | "eventNotes" | "rsvps";
+  | "outreaches" | "outreachContacts" | "challenges" | "churchInvites" | "funds" | "counsel" | "eventNotes" | "rsvps" | "eventChallenges" | "equipment";
 
 /** How items in each collection are identified. */
 export const keyOf = (key: ListKey, item: Record<string, unknown>): string =>
@@ -169,8 +181,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const c = await readCache<SeedState>(userId);
         // Only use the copy if it really contains this person, so the app never thinks "signed in, but who?"
         if (c && c.state.people?.some((p) => p.id === c.meId)) {
-          loaded.current = c.state; showingCopy.current = true;
-          setState(c.state); setMeId(c.meId); setAuthStatus("ready"); setReady(true);
+          const copy = { ...emptyCollections(), ...c.state }; // a copy from before an update may lack its newer lists
+          loaded.current = copy; showingCopy.current = true;
+          setState(copy); setMeId(c.meId); setAuthStatus("ready"); setReady(true);
         }
       }
     } catch { /* no copy on this device */ }
@@ -191,6 +204,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setSyncError(null);
         setAuthStatus("ready");
         if (userId) void writeCache({ userId, churchId: r.churchId, meId: r.meId, at: Date.now(), state: r.state });
+        // Invite questions for this person: read beside the church's data, never saved back
+        void myInviteAsks(r.churchId).then((inviteFeed) => setState((s) => { const n = { ...s, inviteFeed }; if (s === loaded.current) loaded.current = n; return n; })).catch(() => {});
+        void myFaces(r.churchId).then((f) => setState((s) => { const n = { ...s, inviteFaces: Object.fromEntries(Object.entries(f).map(([ev, on]) => [faceKey(r.meId, ev), on])) }; if (s === loaded.current) loaded.current = n; return n; })).catch(() => {});
       } else {
         const { data } = await supabase!.auth.getSession();
         setAuthEmail(r.email);
@@ -277,8 +293,51 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
     const contactCase = (s: SeedState, personId: string) => s.cases.find((c) => c.personId === personId && !["member", "unreachable"].includes(c.stage));
 
+    const absorb = <K extends ListKey>(key: K, items: SeedState[K][number][]) => {
+      if (!items.length) return;
+      if (LIVE && snap.current && churchId.current) for (const it of items) { const [t, id, json] = rowJson(key, it as Record<string, unknown>, churchId.current); snap.current[t]?.set(id, json); }
+      setState((s) => {
+        const ks = new Set(items.map((i) => keyOf(key, i as Record<string, unknown>)));
+        return { ...s, [key]: [...(s[key] as Record<string, unknown>[]).filter((x) => !ks.has(keyOf(key, x))), ...items] } as SeedState;
+      });
+    };
+    const refreshRegistrations = async (eventId: string) => {
+      if (LIVE && churchId.current) absorb("registrations", await readRegistrations(churchId.current, eventId));
+    };
+
     return {
-      ready, state: shown, me, removedPeople,
+      ready, state: shown, me, removedPeople, absorb, refreshRegistrations,
+      shareFace: (e) => {
+        if (!me?.photo || state.inviteFaces[faceKey(me.id, e.id)] !== undefined) return;
+        const key = faceKey(me.id, e.id);
+        const keep = () => setState((s) => ({ ...s, inviteFaces: { ...s.inviteFaces, [key]: true } }));
+        if (!LIVE) { keep(); return; }
+        void shareMyFace(state.church.slug, e.slug).then((on) => { if (on) keep(); }).catch(() => {});
+      },
+      setFace: async (e, on) => {
+        if (!me) return;
+        if (LIVE) await setMyFace(state.church.slug, e.slug, on);
+        setState((s) => ({ ...s, inviteFaces: { ...s.inviteFaces, [faceKey(me.id, e.id)]: on } }));
+      },
+      answerInvite: async (regId, yes) => {
+        if (LIVE) {
+          await answerInviteLive(churchId.current!, regId, yes);
+          const inviteFeed = await myInviteAsks(churchId.current!);
+          setState((s) => ({ ...s, inviteFeed }));
+          return;
+        }
+        const changed = answerDemo(state.registrations, regId, me!, yes);
+        const ev = state.events.find((e) => e.id === changed[0]?.eventId)?.title ?? "an event";
+        setState((s) => log({ ...s, registrations: s.registrations.map((r) => changed.find((c) => c.id === r.id) ?? r) }, actor, `said ${yes ? "Yes" : "No"} to inviting ${changed[0]?.name} for ${ev}`));
+      },
+      correctInviter: async (regId, p) => {
+        const cur = state.registrations.find((r) => r.id === regId);
+        if (!cur) return;
+        if (LIVE) { await setInviter(churchId.current!, regId, p?.id ?? null); await refreshRegistrations(cur.eventId); return; }
+        const person = p && state.people.find((x) => x.id === p.id);
+        const next = setInviterDemo(cur, person);
+        setState((s) => log({ ...s, registrations: s.registrations.map((r) => (r.id === regId ? next : r)) }, actor, p ? `set ${p.name} as the inviter of ${cur.name}` : `removed the inviter of ${cur.name}`));
+      },
       removePerson: (id, reason, note) => setState((s) => log({ ...s, people: s.people.map((p) => (p.id === id ? { ...p, removed: { reason, note: note || undefined, byId: meId ?? undefined, at: new Date().toISOString() } } : p)) },
         actor, `removed ${nameOf(s, id)}: ${reason}${note ? ` (${note})` : ""}`)),
       restorePerson: (id) => setState((s) => log({ ...s, people: s.people.map((p) => (p.id === id ? { ...p, removed: undefined } : p)) }, actor, `restored ${nameOf(s, id)}`)),
@@ -630,14 +689,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const next = { ...s, [key]: list.filter((x) => keyOf(key, x) !== id) } as SeedState;
         return text ? log(next, actor, text) : next;
       }),
-      absorb: (key, items) => {
-        if (!items.length) return;
-        if (LIVE && snap.current && churchId.current) for (const it of items) { const [t, id, json] = rowJson(key, it as Record<string, unknown>, churchId.current); snap.current[t]?.set(id, json); }
-        setState((s) => {
-          const ks = new Set(items.map((i) => keyOf(key, i as Record<string, unknown>)));
-          return { ...s, [key]: [...(s[key] as Record<string, unknown>[]).filter((x) => !ks.has(keyOf(key, x))), ...items] } as SeedState;
-        });
-      },
       updateChurch: (patch, profile, text) => setState((s) => {
         const next = { ...s, church: { ...s.church, ...patch, profile: { ...(s.church.profile ?? DEFAULT_PROFILE()), ...(profile ?? {}) } } };
         return text ? log(next, actor, text) : next;
@@ -692,6 +743,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           id, firstName: j.firstName.trim(), lastName: j.lastName.trim(), gender: j.gender, phone: j.phone.trim(), whatsapp: j.phone.trim(), email: j.email?.trim() || undefined, birthday: j.birthday || undefined,
           stage: first, firstVisit: today(), missedInARow: 0, tracked: true, joinedVia: "search", branchId: j.branch, possibleMatchId: match?.id,
           consent: { at: new Date().toISOString(), via: "staff" },
+          inviteCode: inviteCodeFor(j.firstName, j.lastName, new Set(s.people.map((p) => p.inviteCode).filter((x): x is string => !!x))),
         }] }, id, "joined from Traqi search"));
         setMeId(id);
         try { localStorage.setItem(USER_KEY, id); } catch {}
