@@ -3,6 +3,7 @@
 import { clearCache, readCache, writeCache } from "./cache";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { LIVE, newId, supabase } from "./supabase";
+import { addFamilyLive, childEmergencyLive, gatePassLive, inviteChildLive, uploadVoiceLive, voiceUrlLive, type GateInfo } from "./live";
 import { EMPTY, answerInvite as answerInviteLive, myFaces, myInviteAsks, readRegistrations, setMyFace, shareMyFace, setInviter, createChurchV2, joinChurchLive, loadChurch, mergeJoiner as mergeJoinerLive, rowJson, snapshotOf, syncState, type Snapshot } from "./live";
 import { atLeast, firstOfKind, firstStageKey, journeyStages, kindOf, stageView, type Journey } from "./journey";
 import { confirmStage, onClassDone, onEnrolled, onPlaced, onReturned } from "./journey-engine";
@@ -15,6 +16,7 @@ import { DEFAULT_PROFILE, emptyCollections } from "./seed-more";
 import { DEFAULT_TEMPLATES } from "./templates";
 import { answerDemo, faceKey, setInviterDemo } from "./invites";
 import { inviteCodeFor } from "./invite-code";
+import type { ChildSafety, Household, HouseholdRole } from "./types";
 import type { AssistantPerm, Branch, CareNote, Church, ChurchProfile, Contact, Enrolment, FollowStage, Group, PendingContact, PermissionKey, Person, RoleAssignment } from "./types";
 
 /**
@@ -123,11 +125,27 @@ type Store = {
   refreshRegistrations: (eventId: string) => Promise<void>;
   updateChurch: (patch: Partial<Church>, profile?: Partial<NonNullable<Church["profile"]>>, log?: string) => void;
   newId: (prefix: string) => string;
+  // ---------- Round 13 ----------
+  /** A member adds a child (into their home) or a spouse (matched by phone; an adult with an account confirms). */
+  addFamily: (p: FamilyInput) => Promise<{ personId: string; status: "confirmed" | "pending" }>;
+  /** Staff: put people in a household with their roles. */
+  setHousehold: (h: Household, members: { personId: string; role: HouseholdRole }[]) => void;
+  /** Emergency access to a child's medical notes: logged, and the parents are told. */
+  childEmergency: (childId: string, reason: string) => Promise<Partial<ChildSafety>>;
+  /** A parent gives a teen their own login. Returns the invite token. */
+  inviteChild: (childId: string) => Promise<string>;
+  /** The gate team checks (and logs) a gate pass. */
+  gatePass: (token: string, dir?: "out" | "in") => Promise<GateInfo>;
+  /** Voice notes: upload (returns where it's kept) and play. */
+  uploadVoice: (blob: Blob, ext: string) => Promise<string>;
+  voiceUrl: (path: string) => Promise<string>;
 };
+export type FamilyInput = { kind: "child" | "spouse"; firstName: string; lastName: string; gender: "M" | "F"; birthday?: string; school?: string; phone?: string };
 
 export type ListKey = "meetings" | "headcounts" | "attendance" | "away" | "welfare" | "programmes" | "sessions" | "enrolments" | "events" | "registrations"
   | "counts" | "lodgements" | "transfers" | "templates" | "announcements" | "wishes" | "invites" | "appFeedback" | "prayers" | "downloads"
-  | "outreaches" | "outreachContacts" | "challenges" | "churchInvites" | "funds" | "counsel" | "eventNotes" | "rsvps" | "eventChallenges" | "equipment";
+  | "outreaches" | "outreachContacts" | "challenges" | "churchInvites" | "funds" | "counsel" | "eventNotes" | "rsvps" | "eventChallenges" | "equipment"
+  | "budgetTasks" | "issues" | "stockTakes" | "loans" | "testimonies" | "relationships" | "childSafety" | "childCustody" | "childCheckins";
 
 /** How items in each collection are identified. */
 export const keyOf = (key: ListKey, item: Record<string, unknown>): string =>
@@ -749,6 +767,73 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         try { localStorage.setItem(USER_KEY, id); } catch {}
         return id;
       },
+      // ---------- Round 13 ----------
+      addFamily: async (f) => {
+        if (LIVE) {
+          const r = await addFamilyLive(churchId.current!, { ...f });
+          await refresh();
+          return r;
+        }
+        const me = state.people.find((p) => p.id === meId);
+        if (!me) throw new Error("Sign in first");
+        let hh = me.householdId;
+        const id = nid("p");
+        const at = new Date().toISOString();
+        let status: "confirmed" | "pending" = "confirmed";
+        setState((s) => {
+          let next = s;
+          if (!hh) { hh = nid("h"); next = { ...next, households: [...next.households, { id: hh, name: `${me.lastName} family` }], people: next.people.map((p) => (p.id === me.id ? { ...p, householdId: hh, householdRole: p.householdRole ?? "head" } : p)) }; }
+          const rels = [...next.relationships];
+          if (f.kind === "child") {
+            next = { ...next, people: [...next.people, { id, firstName: f.firstName.trim(), lastName: f.lastName.trim(), gender: f.gender, phone: me.phone, birthday: f.birthday, school: f.school || undefined, stage: me.stage,
+              householdId: hh, householdRole: "child", isChild: true, firstVisit: today(), missedInARow: 0, consent: { at, via: "staff" } }] };
+            rels.push({ id: nid("rl"), a: me.id, b: id, kind: "parent", byId: me.id, at, status: "confirmed" });
+            const sp = rels.find((r) => r.kind === "spouse" && r.status === "confirmed" && (r.a === me.id || r.b === me.id));
+            if (sp) rels.push({ id: nid("rl"), a: sp.a === me.id ? sp.b : sp.a, b: id, kind: "parent", byId: me.id, at, status: "confirmed" });
+            return log({ ...next, relationships: rels }, me.id, `added ${f.firstName.trim()} to their family`);
+          }
+          const match = f.phone ? next.people.find((p) => p.id !== me.id && !p.isChild && digits(p.phone) === digits(f.phone!)) : undefined;
+          let pid = match?.id ?? id;
+          if (!match) next = { ...next, people: [...next.people, { id, firstName: f.firstName.trim(), lastName: f.lastName.trim(), gender: f.gender, phone: f.phone ?? "", stage: "first_timer",
+            householdId: hh, householdRole: "spouse", outsider: true, firstVisit: today(), missedInARow: 0, consent: { at, via: "staff" } }] };
+          else { status = "pending"; pid = match.id; }
+          rels.push({ id: nid("rl"), a: me.id, b: pid, kind: "spouse", byId: me.id, at, status });
+          return log({ ...next, relationships: rels }, me.id, `added ${f.firstName.trim()} as their spouse`);
+        });
+        return { personId: id, status };
+      },
+      setHousehold: (h, members) => setState((s) => {
+        const has = s.households.some((x) => x.id === h.id);
+        const ids = new Set(members.map((m) => m.personId));
+        return log({ ...s, households: has ? s.households.map((x) => (x.id === h.id ? h : x)) : [...s.households, h],
+          people: s.people.map((p) => ids.has(p.id) ? { ...p, householdId: h.id, householdRole: members.find((m) => m.personId === p.id)!.role }
+            : p.householdId === h.id ? { ...p, householdId: undefined, householdRole: undefined } : p) }, actor, `updated the ${h.name} household`);
+      }),
+      childEmergency: async (childId, reason) => {
+        if (LIVE) { const d = await childEmergencyLive(churchId.current!, childId, reason); await refresh(); return d; }
+        const cur = state.childSafety.find((x) => x.id === childId) ?? { id: childId, pickup: [] };
+        const next: ChildSafety = { ...cur, views: [...(cur.views ?? []), { at: new Date().toISOString(), byId: actor, reason }] };
+        setState((s) => log({ ...s, childSafety: [...s.childSafety.filter((x) => x.id !== childId), next] }, actor, `opened a child's medical notes in an emergency: ${reason}`));
+        return cur;
+      },
+      inviteChild: async (childId) => {
+        if (LIVE) return inviteChildLive(churchId.current!, childId);
+        const token = nid("t");
+        setState((s) => ({ ...s, invites: [...s.invites, { token, personId: childId, byId: actor, at: new Date().toISOString() }] }));
+        return token;
+      },
+      gatePass: async (token, dir) => {
+        if (LIVE) return gatePassLive(churchId.current!, token, dir);
+        const l = state.loans.find((x) => x.gateToken === token);
+        if (!l) return { status: "unknown" };
+        if (dir) setState((s) => log({ ...s, loans: s.loans.map((x) => (x.id === l.id ? { ...x, scans: [...(x.scans ?? []), { at: new Date().toISOString(), byId: actor, dir }] } : x)) }, actor, `scanned a gate pass (${dir})`));
+        return { status: l.status, items: l.items, borrower: l.borrower?.name, to: l.to, from: l.from, department: state.groups.find((g) => g.id === l.groupId)?.name };
+      },
+      uploadVoice: async (blob, ext) => {
+        if (LIVE) return uploadVoiceLive(blob, ext);
+        return await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new Error("Couldn't keep the voice note")); r.readAsDataURL(blob); });
+      },
+      voiceUrl: async (path) => (LIVE && !path.startsWith("data:") ? voiceUrlLive(path) : path),
       confirmPeople: (ids) => setState((s) => log({ ...s, people: s.people.map((p) => (ids.includes(p.id) ? { ...p, notConfirmed: undefined, confirmedAt: new Date().toISOString(), possibleMatchId: undefined } : p)) }, actor,
         `confirmed ${ids.length === 1 ? fullName(s.people.find((p) => p.id === ids[0])!) : `${ids.length} new people`}`)),
       mergeJoiner: async (newId, keepId) => {

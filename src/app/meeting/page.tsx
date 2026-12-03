@@ -1,5 +1,6 @@
 "use client";
 
+import { fruit, thisMonth } from "@/lib/testimonies";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Eye, X } from "lucide-react";
@@ -96,6 +97,10 @@ export default function Meeting() {
           ))}
         </div>
       ) : <button type="button" onClick={() => setGiving(true)} className="mt-10 inline-flex items-center gap-3 rounded-full bg-white/15 px-7 py-4 text-[clamp(16px,1.8vw,22px)] hover:bg-white/25"><Eye size={22} /> Show giving</button> });
+    // Round 13: fruit this month
+    { const m = thisMonth(); const fr = fruit(state, m.from, m.to);
+      if (fr.count) out.push({ key: "testimonies", kicker: "Testimonies this month", title: `${fr.count} testimon${fr.count === 1 ? "y" : "ies"}`,
+        body: <div className="space-y-3"><p className="text-[clamp(16px,2vw,22px)] opacity-80">{fr.byLabel.slice(0, 4).map(([l, n]) => `${n} ${l.toLowerCase()}`).join(" · ")}</p><ul className="space-y-2 text-[clamp(16px,1.8vw,20px)]">{fr.summaries.slice(0, 4).map((x, i) => <li key={i}>“{x}”</li>)}</ul></div> }); }
     out.push({ key: "celebrate", kicker: "Celebrate", title: "Thank God for",
       body: <Big items={[{ n: String(finished), l: "finished a class this month" }, { n: String(bdays), l: "birthdays in the next 30 days" }, { n: String(people.filter((p) => kindOf(p.stage) === "worker" || kindOf(p.stage) === "leader").length), l: "people serving" }]} /> });
     return out;

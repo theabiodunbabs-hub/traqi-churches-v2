@@ -49,6 +49,16 @@ const JSON_TABLES: { key: ListKey; table: string; cols: (x: Record<string, unkno
   { key: "eventChallenges", table: "event_challenges", cols: (x) => ({ event_id: x.eventId, status: x.status, by_id: x.createdById }) },
   { key: "eventNotes", table: "event_notes", cols: (x) => ({ event_id: x.eventId, by_id: x.byId }) },
   { key: "rsvps", table: "meeting_rsvps", cols: (x) => ({ person_id: x.personId, kind: x.kind, ref_id: x.refId }) },
+  // Round 13
+  { key: "budgetTasks", table: "budget_tasks", cols: (x) => ({ group_id: x.groupId, by_id: x.byId, to_id: x.toId, status: x.status }) },
+  { key: "issues", table: "equipment_issues", cols: (x) => ({ item_id: x.itemId, group_id: x.groupId, by_id: x.byId, status: x.status }) },
+  { key: "stockTakes", table: "stock_takes", cols: (x) => ({ group_id: x.groupId, status: x.status }) },
+  { key: "loans", table: "equipment_loans", cols: (x) => ({ group_id: x.groupId, to_group_id: x.toGroupId ?? null, by_id: x.byId, status: x.status, kind: x.kind }) },
+  { key: "testimonies", table: "testimonies", cols: (x) => ({ person_id: x.personId, by_id: x.byId, status: x.status }) },
+  { key: "relationships", table: "relationships", cols: (x) => ({ a_id: x.a, b_id: x.b, kind: x.kind, status: x.status, by_id: x.byId }) },
+  { key: "childSafety", table: "child_safety", cols: () => ({}) },
+  { key: "childCustody", table: "child_custody", cols: (x) => ({ by_id: x.byId }) },
+  { key: "childCheckins", table: "child_checkins", cols: (x) => ({ child_id: x.childId, date: x.date }) },
 ];
 
 type Row = Record<string, unknown>;
@@ -122,7 +132,7 @@ const person = (r: Row): Person => ({
   id: r.id as string, firstName: r.first_name as string, lastName: r.last_name as string, gender: r.gender as "M" | "F",
   phone: r.phone as string, whatsapp: (r.whatsapp as string) ?? undefined, email: (r.email as string) ?? undefined,
   birthday: (r.birthday as string) ?? undefined, location: (r.location as string) ?? undefined, occupation: (r.occupation as string) ?? undefined,
-  stage: r.stage as Person["stage"], householdId: (r.household_id as string) ?? undefined, isChild: !!r.is_child,
+  stage: r.stage as Person["stage"], householdId: (r.household_id as string) ?? undefined, householdRole: (r.household_role as Person["householdRole"]) ?? undefined, isChild: !!r.is_child,
   firstVisit: (r.first_visit as string) ?? String(r.created_at).slice(0, 10), lastSeen: (r.last_seen as string) ?? undefined,
   missedInARow: (r.missed_in_a_row as number) ?? 0, tracked: !!r.tracked, heardFrom: (r.heard_from as string) ?? undefined,
   consent: r.consent_at ? { at: r.consent_at as string, via: r.consent_via as NonNullable<Person["consent"]>["via"] } : undefined,
@@ -130,19 +140,19 @@ const person = (r: Row): Person => ({
   anniversary: (r.anniversary as string) ?? undefined, feedback: (r.feedback as Person["feedback"]) ?? undefined, prefs: (r.prefs as Person["prefs"]) ?? undefined, custom: (r.custom as Person["custom"]) ?? undefined,
   confirmedAt: (r.confirmed_at as string) ?? undefined, joinedVia: (r.joined_via as Person["joinedVia"]) ?? undefined,
   branchId: (r.branch_id as string) ?? undefined, inviteCode: (r.invite_code as string) ?? undefined,
-  ...((r.extra as Pick<Person, "possibleMatchId" | "unavailable" | "probation" | "awaitingStage" | "formerHead" | "notConfirmed" | "removed" | "leftAll">) ?? {}),
+  ...((r.extra as Pick<Person, "possibleMatchId" | "unavailable" | "probation" | "awaitingStage" | "formerHead" | "notConfirmed" | "removed" | "leftAll" | "outsider" | "school" | "milestones">) ?? {}),
 });
 
 // ---------- app -> database rows ----------
 const personRow = (p: Person, c: string): Row => ({
   id: p.id, church_id: c, first_name: p.firstName, last_name: p.lastName, gender: p.gender, phone: p.phone,
   whatsapp: nul(p.whatsapp), email: nul(p.email), birthday: nul(p.birthday), location: nul(p.location), occupation: nul(p.occupation),
-  stage: p.stage, household_id: nul(p.householdId), is_child: !!p.isChild, first_visit: nul(p.firstVisit), last_seen: nul(p.lastSeen),
+  stage: p.stage, household_id: nul(p.householdId), household_role: p.householdRole ?? null, is_child: !!p.isChild, first_visit: nul(p.firstVisit), last_seen: nul(p.lastSeen),
   missed_in_a_row: p.missedInARow ?? 0, tracked: !!p.tracked, heard_from: nul(p.heardFrom),
   consent_at: p.consent?.at ?? null, consent_via: p.consent?.via ?? null,
   photo_url: nul(p.photo), inactive: p.inactive ?? null, is_leader: !!p.isLeader, anniversary: nul(p.anniversary), feedback: p.feedback ?? [], prefs: p.prefs ?? {}, custom: p.custom ?? {},
   confirmed_at: p.confirmedAt ?? null, joined_via: p.joinedVia ?? null, branch_id: nul(p.branchId),
-  extra: { possibleMatchId: p.possibleMatchId, unavailable: p.unavailable, probation: p.probation, awaitingStage: p.awaitingStage, formerHead: p.formerHead, notConfirmed: p.notConfirmed, removed: p.removed, leftAll: p.leftAll },
+  extra: { possibleMatchId: p.possibleMatchId, unavailable: p.unavailable, probation: p.probation, awaitingStage: p.awaitingStage, formerHead: p.formerHead, notConfirmed: p.notConfirmed, removed: p.removed, leftAll: p.leftAll, outsider: p.outsider, school: p.school, milestones: p.milestones },
 });
 const groupRow = (g: Group, c: string): Row => ({
   id: g.id, church_id: c, name: g.name, kind: g.kind, purpose: nul(g.purpose), parent_id: nul(g.parentId),
@@ -177,6 +187,7 @@ export function tables(s: SeedState, c: string) {
     followup_contacts: new Map(contacts.map((x) => [`${x.case_id}|${x.at}`, x])),
     care_notes: new Map(s.careNotes.map((n) => [n.id, noteRow(n, c)])),
     placements: new Map(s.placements.map((p) => [p.id, placementRow(p, c)])),
+    households: new Map(s.households.map((h) => [h.id, { id: h.id, church_id: c, name: h.name, address: h.address ?? null } as Row])),
     activity_log: new Map(s.activity.map((a) => [a.id, { church_id: c, actor_id: isUuid(a.actorId) ? a.actorId : null, action: a.text, at: a.at } as Row])),
     churches: new Map([[c, { id: c, name: s.church.name, attendance_goal: s.church.attendanceGoal ?? null, profile: s.church.profile ?? null } as Row]]),
     ...Object.fromEntries(JSON_TABLES.map(({ key, table }) => [table, new Map((s[key] as Record<string, unknown>[]).map((x) => [keyOf(key, x), jsonRow(key, x, c)]))])) as Record<string, Map<string, Row>>,
@@ -190,11 +201,11 @@ export const snapshotOf = (s: SeedState, c: string): Snapshot =>
   Object.fromEntries(Object.entries(tables(s, c)).map(([k, m]) => [k, new Map([...m].map(([id, row]) => [id, JSON.stringify(row)]))])) as Snapshot;
 
 // Insert order respects foreign keys.
-const ORDER: string[] = ["churches", "people", "groups", "group_members", "roles", "role_assignments", "followup_cases", "followup_contacts", "care_notes", "placements",
+const ORDER: string[] = ["churches", "households", "people", "groups", "group_members", "roles", "role_assignments", "followup_cases", "followup_contacts", "care_notes", "placements",
   ...JSON_TABLES.map((t) => t.table), "welfare_minutes", "counsel_private", "activity_log"];
 const APPEND_ONLY = new Set<string>(["followup_contacts", "activity_log", "welfare_minutes", "counsel_private", "app_feedback"]);
 /** Collections whose removed items are deleted in the database too. */
-const DELETABLE = new Set<string>(["group_members", "role_assignments", "absences", "registrations", "message_templates", "class_sessions", "headcounts", "attendance_records", "event_notes", "meeting_rsvps", "event_challenges"]);
+const DELETABLE = new Set<string>(["relationships", "group_members", "role_assignments", "absences", "registrations", "message_templates", "class_sessions", "headcounts", "attendance_records", "event_notes", "meeting_rsvps", "event_challenges"]);
 
 /** Write what changed since the last snapshot. Returns the new snapshot, or the first error. */
 export async function syncState(prev: Snapshot, next: SeedState, churchId: string): Promise<{ snapshot: Snapshot; error?: string }> {
@@ -569,3 +580,45 @@ export async function setChurchVerified(church: string, verified: boolean) {
   if (error) throw new Error(error.message);
 }
 export const currentChurchId = () => currentChurch;
+
+// ---------- Round 13 ----------
+export async function addFamilyLive(church: string, p: Record<string, unknown>) {
+  const { data, error } = await db().rpc("add_family_member", { p_church: church, p });
+  if (error) throw new Error(error.message);
+  return data as { personId: string; status: "confirmed" | "pending"; householdId: string };
+}
+export async function childEmergencyLive(church: string, child: string, reason: string) {
+  const { data, error } = await db().rpc("child_emergency", { p_church: church, p_child: child, p_reason: reason });
+  if (error) throw new Error(error.message);
+  return data as { allergies?: string; medical?: string; pickup?: { name: string; phone?: string; relation?: string }[] };
+}
+export async function inviteChildLive(church: string, child: string) {
+  const { data, error } = await db().rpc("invite_my_child", { p_church: church, p_child: child });
+  if (error) throw new Error(error.message);
+  return data as string;
+}
+export type GateInfo = { status: string; items?: { name: string; quantity: number }[]; borrower?: string; to?: string; from?: string; approvedBy?: string; department?: string };
+export async function gatePassLive(church: string, token: string, dir?: "out" | "in") {
+  const { data, error } = await db().rpc("gate_pass", { p_church: church, p_token: token, p_dir: dir ?? null });
+  if (error) throw new Error(error.message);
+  return data as GateInfo;
+}
+/** Voice notes go to the private "voice" bucket (up to 2 MB). Returns the stored path. */
+export async function uploadVoiceLive(blob: Blob, ext: string) {
+  if (!currentChurch) throw new Error("Sign in to your church first");
+  const path = `${currentChurch}/testimony/${crypto.randomUUID()}.${ext}`;
+  const { error } = await db().storage.from("voice").upload(path, blob, { contentType: blob.type || "audio/webm", upsert: false });
+  if (error) throw new Error(/exceed|size/i.test(error.message) ? "That voice note is over 2 MB." : error.message);
+  return path;
+}
+/** A short-lived link to play a voice note (only for people allowed to hear it). */
+export async function voiceUrlLive(path: string) {
+  const { data, error } = await db().storage.from("voice").createSignedUrl(path, 600);
+  if (error) throw new Error(error.message);
+  return data.signedUrl;
+}
+export async function testimonyPublicLive(slug: string, p: Record<string, unknown>) {
+  const { data, error } = await db().rpc("testimony_public", { p_slug: slug, p });
+  if (error) throw new Error(error.message);
+  return data as { ok: boolean; new: boolean };
+}

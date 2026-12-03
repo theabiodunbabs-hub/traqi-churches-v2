@@ -13,7 +13,9 @@ export type EmailSummary = {
   classesFinishedMonth: number; people: number; serving: number;
 };
 export type Email = { subject: string; html: string; text: string };
-export type EmailKind = "daily" | "monday" | "monthly" | "event_reminder" | "test";
+export type EmailKind = "daily" | "monday" | "monthly" | "event_reminder" | "test" | "brief";
+/** Round 13: one pastor's week, from email_brief. Counts and names only: never care notes, welfare details or prayer requests. */
+export type BriefData = { call: { name: string; missed: number }[]; testimonies: number; budgets: number; welfare: number };
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const wat = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleString("en-GB", { timeZone: "Africa/Lagos", ...o });
@@ -77,6 +79,18 @@ ${s.events.length ? `${h("Coming up")}${list(s.events.slice(0, 4).map((e) => `<b
 ${s.prayersWeek ? `<p style="font-size:15px;margin-top:18px">${s.prayersWeek} prayer request${s.prayersWeek === 1 ? "" : "s"} came in this week.</p>` : ""}`;
   const html = frame(s, base, `Sunday at a glance`, `${s.lastSunday ? day(s.lastSunday) : "Last Sunday"} · for ${esc(firstName)}`, body, { label: "See the full picture", href: "/today" });
   return { subject: `Last Sunday: ${s.attendance} at church${s.firstTimersWeek ? `, ${s.firstTimersWeek} first-timers` : ""} · ${s.church.name}`, html, text: plain(html) };
+}
+
+/** Round 13: 7:00 AM on Mondays, to every pastor: their own week in two minutes. The full brief is on their Home. */
+export function briefEmail(s: EmailSummary, b: BriefData, base: string, firstName: string): Email {
+  const d = pct(s.attendance, s.attendancePrev);
+  const body = `${b.call.length ? `${h("People to call this week")}${list(b.call.map((x) => `<b>${esc(x.name)}</b>: missed ${x.missed} Sundays in a row`))}` : ""}
+${h("Last Sunday")}<p style="font-size:15px;line-height:1.6">${s.attendance} at church (${d >= 0 ? "+" : ""}${d}% on the Sunday before). ${s.firstTimersWeek} first-timer${s.firstTimersWeek === 1 ? "" : "s"}, ${s.notReached} not reached yet.</p>
+${b.testimonies ? `<p style="font-size:15px">🙌 ${b.testimonies} new testimon${b.testimonies === 1 ? "y" : "ies"} to read.</p>` : ""}
+${b.budgets || b.welfare ? `${h("Waiting on you")}${list([b.budgets ? `${b.budgets} budget${b.budgets === 1 ? "" : "s"} at the pastor's stage` : "", b.welfare ? `${b.welfare} open welfare request${b.welfare === 1 ? "" : "s"}` : ""].filter(Boolean))}` : ""}
+${s.birthdays.length || s.events.length ? `${h("Coming up")}${list([...s.events.slice(0, 3).map((e) => `<b>${esc(e.title)}</b>, ${watDate(e.start)}`), ...s.birthdays.slice(0, 4).map((n) => `${esc(n)}'s birthday`)])}` : ""}`;
+  const html = frame(s, base, "Your week", `For Pastor ${esc(firstName)}`, body, { label: "Open your brief", href: "/today" });
+  return { subject: `Your week${b.call.length ? `: ${b.call.length} to call` : ""} · ${s.church.name}`, html, text: plain(html) };
 }
 
 /** 8:00 PM on the last day of the month, to the lead pastor and admin. */

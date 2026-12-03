@@ -5,10 +5,13 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AlertCircle, Bell, Building2, ChevronLeft, Check, Clock, GraduationCap, HeartHandshake, CalendarCheck, CalendarDays, HandCoins, Home, LayoutGrid, LogOut, Menu, MessageCircle,
-  Megaphone, Plus, Banknote, Mail, MessageCircleHeart, Search, Settings2, Share, Trophy, HandHeart, Sparkles, Package, Sprout, Users, UserRound, X,
+  Megaphone, Plus, Banknote, Baby, Boxes, ScanLine, Sparkle, TrendingDown, Mail, MessageCircleHeart, Search, Settings2, Share, Trophy, HandHeart, Sparkles, Package, Sprout, Users, UserRound, X,
 } from "lucide-react";
 import { actionsFor } from "@/lib/funds";
-import { waitsOn } from "@/lib/equipment";
+import { decidesIssue, loansWaiting, waitsOn } from "@/lib/equipment";
+import { budgetsLabel, openTasksFor } from "@/lib/budgets";
+import { childrenHead, onChildrenTeam } from "@/lib/family";
+import { gateTeam } from "@/lib/r13";
 import { useStore } from "@/lib/store";
 import { Asker, Avatar, Button, Confetti, Field, Sheet, Toasts, cx, inputCls, toast } from "./ui";
 import { ChurchMark, LogoMark } from "./brand";
@@ -71,7 +74,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const welfareWaiting = state.welfare.filter((x) => welfareVisible(access, x) && welfareAction(state, access, x)).length;
   const enrolled = state.enrolments.some((e) => e.personId === me.id);
   const fundsWaiting = state.funds.filter((f) => !f.parentId && actionsFor(state, access, f).length).length;
-  const equipmentWaiting = state.equipment.filter((x) => waitsOn(state, access, x)).length;
+  const equipmentWaiting = state.equipment.filter((x) => waitsOn(state, access, x)).length
+    + state.issues.filter((i) => i.status === "pending" && decidesIssue(state, access, i) && i.byId !== me.id).length + loansWaiting(state, access).length;
   /** In a department or unit, so may list equipment and raise a budget. */
   const serves = state.groups.some((g) => !g.tags?.includes("family") && (g.memberIds.includes(me.id) || g.leaderIds.includes(me.id)));
   const counselWaiting = state.counsel.filter((r) => r.personId !== me.id && ((r.status === "new" && !r.branchId && (access.isLead || state.church.profile?.counselling?.delegates.some((d) => d.personId === me.id))) || ((r.status === "forwarded" || r.status === "referred") && r.handlerId === me.id))).length;
@@ -86,23 +90,30 @@ export function AppShell({ children }: { children: ReactNode }) {
       { href: "/first-timers", label: w.firstTimers, icon: Sprout, show: (a) => a.seesAllCases || a.assignsCases || state.cases.some((c) => c.assigneeId === me.id || c.helperIds?.includes(me.id)), badge: access.assignsCases ? overdue : undefined },
       { href: "/outreach", label: "Outreach", icon: Megaphone, show: (a) => a.seesAllCases || a.assignsCases || state.outreachContacts.some((c) => c.assigneeId === me.id) },
       { href: "/challenges", label: "Challenge", icon: Trophy, show: (a) => a.seesAllCases || a.isAdmin || a.assignsCases || state.challenges.some((c) => c.participantIds.includes(me.id)) },
+      { href: "/drift", label: "Drifting away", icon: TrendingDown, show: (a) => (a.isPastoral || a.isAdmin || a.leads.size > 0) && !state.church.profile?.drift?.off },
     ] },
     { key: "care", label: "Care", icon: HeartHandshake, items: [
       { href: "/welfare", label: w.welfare, icon: HeartHandshake, show: () => true, badge: welfareWaiting || undefined },
       { href: "/prayer", label: "Prayer", icon: HandHeart, show: () => true, badge: access.seesPrayers ? prayersWaiting || undefined : undefined },
       { href: "/counselling", label: "Counselling", icon: MessageCircleHeart, show: () => true, badge: counselWaiting || undefined },
+      { href: "/testimonies", label: "Testimonies", icon: Sparkle, show: () => true, badge: access.isPastoral || access.isAdmin ? state.testimonies.filter((t) => t.status === "new" && !t.slot).length || undefined : undefined },
       { href: "/invitations", label: access.isPastoral || access.isAdmin ? "Invitations" : "Invite the church", icon: Mail, show: () => true, badge: access.isPastoral || access.isAdmin ? state.churchInvites.filter((i) => i.status === "new").length || undefined : undefined },
     ] },
     { key: "services", label: "Services", icon: CalendarCheck, items: [
       { href: "/attendance", label: "Attendance", icon: CalendarCheck, show: (a) => a.can("attendance.record") || a.can("checkin.code") || a.isPastoral || a.leads.size > 0 },
       { href: "/finance", label: "Offerings", icon: HandCoins, show: (a) => a.canFinance },
-      { href: "/funds", label: "Fund requests", icon: Banknote, show: (a) => !a.isMemberOnly || state.funds.some((f) => f.byId === me.id) || serves, badge: fundsWaiting || undefined },
+      { href: "/children", label: "Children's check-in", icon: Baby, show: (a) => onChildrenTeam(state, me.id) || childrenHead(state, a) || a.can("attendance.record") },
     ] },
     { key: "ministry", label: "Ministry", icon: LayoutGrid, items: [
       { href: "/departments", label: w.departments, icon: LayoutGrid, show: (a) => a.can("people.view") || a.can("groups.manage") },
-      { href: "/equipment", label: "Equipment", icon: Package, show: (a) => serves || a.isPastoral || a.isAdmin || a.leads.size > 0 || a.can("finance.review") || equipmentWaiting > 0, badge: equipmentWaiting || undefined },
       { href: "/classes", label: "Classes", icon: GraduationCap, show: (a) => !a.isMemberOnly || enrolled || state.programmes.length > 0 },
       { href: "/events", label: "Events", icon: CalendarDays, show: () => true, badge: access.isPastoral ? pendingEvents || undefined : undefined },
+    ] },
+    // Round 13: Resources holds budgets and equipment
+    { key: "resources", label: "Resources", icon: Boxes, items: [
+      { href: "/budgets", label: budgetsLabel(state, access), icon: Banknote, show: (a) => !a.isMemberOnly || state.funds.some((f) => f.byId === me.id) || serves, badge: fundsWaiting + openTasksFor(state, me.id).length || undefined },
+      { href: "/equipment", label: "Equipment", icon: Package, show: (a) => serves || a.isPastoral || a.isAdmin || a.leads.size > 0 || a.can("finance.review") || equipmentWaiting > 0, badge: equipmentWaiting || undefined },
+      { href: "/gate", label: "Gate passes", icon: ScanLine, show: () => gateTeam(state, access) },
     ] },
     { key: "settings", label: "Settings", icon: Settings2, items: settingsPages.filter((x) => x.show(access)).length ? [
       { href: "/settings", label: "Settings", icon: Settings2, show: () => true },
@@ -398,7 +409,7 @@ function FirstSignIn() {
   const close = () => { try { localStorage.setItem(`traqi-hello-${me.id}`, "1"); } catch { /* storage unavailable */ } setShow(false); };
   const tips = access.isLead ? ["Home shows the church at a glance each morning.", "Welfare requests above the limit come to you.", "Approve count corrections in Offerings."]
     : access.isPastoral ? ["Home shows the people and departments you oversee.", "Approve events and welfare requests from the bell.", "Open anyone's profile to see their journey."]
-    : access.can("finance.review") ? ["Fund requests waiting on you are in Services › Fund requests.", "Record payments in part or in full.", "Check spending reports and download them for your records."]
+    : access.can("finance.review") ? ["Budgets waiting on you are in Resources › Budgets.", "Record payments in part or in full.", "Check spending reports and download them for your records."]
     : access.isMemberOnly ? ["Tap “I met someone” when you invite or meet a person.", "Tap “I need help” for counselling, welfare or prayer.", "See your classes and register for events."]
     : access.leads.size ? ["Your department's people are in People.", "Send birthday wishes from Messages.", "The bell tells you what needs you today."]
     : ["Your follow-up calls are on Home.", "Tap WhatsApp to send a ready-made message.", "Log each call so nobody is missed."];

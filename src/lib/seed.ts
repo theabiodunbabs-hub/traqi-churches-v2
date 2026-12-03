@@ -280,6 +280,12 @@ for (const hid of [...new Set(people.map((p) => p.householdId).filter((h): h is 
   households.push({ id: hid, name: `${man?.lastName ?? "Family"} household` });
 }
 
+// Round 13 demo data
+import { buildRound13 } from "./seed-r13";
+const r13 = buildRound13({ people, groups, households, events: more.collections.events, equipment: more.collections.equipment, P, stampISO, dayISO });
+Object.assign(more.collections, { relationships: r13.relationships, childSafety: r13.childSafety, issues: r13.issues, loans: r13.loans, budgetTasks: r13.budgetTasks, testimonies: r13.testimonies });
+more.collections.funds.push(...r13.funds);
+
 export const seed = {
   church: churchInfo,
   ...more.collections,

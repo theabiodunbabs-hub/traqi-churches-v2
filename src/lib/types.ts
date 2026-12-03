@@ -16,6 +16,8 @@ export type Person = {
   occupation?: string;
   stage: Stage;
   householdId?: string;
+  /** Round 13: their place in the household. */
+  householdRole?: HouseholdRole;
   isChild?: boolean;
   firstVisit: string; // YYYY-MM-DD
   lastSeen?: string; // YYYY-MM-DD
@@ -58,7 +60,14 @@ export type Person = {
   branchId?: string;
   /** Their invite name, for links like traqi.church/heirs/rise-2026/tunde. Given by the database with their first login; never changes. */
   inviteCode?: string;
+  /** Round 13: a family member who isn't part of the church (e.g. a spouse), kept so Family Life can see the whole family. */
+  outsider?: boolean;
+  /** Round 13: a child's school class or year, e.g. "Primary 4". */
+  school?: string;
+  /** Round 13: dedication, salvation and baptism dates (YYYY-MM-DD). */
+  milestones?: { dedication?: string; salvation?: string; baptism?: string };
 };
+export type HouseholdRole = "head" | "spouse" | "child" | "dependant" | "other";
 
 export type Church = {
   id?: string;
@@ -490,7 +499,17 @@ export type ChurchInvite = {
   status: "new" | "contacted" | "confirmed" | "declined"; handledById?: string; reply?: string;
 };
 /** One line of a fund request or spending report. */
-export type FundLine = { id: string; item: string; qty: number; unit: number; groupId?: string; receipt?: string };
+export type FundLine = { id: string; item: string; qty: number; unit: number; groupId?: string; receipt?: string;
+  /** Round 13: model, size or brand, so prices are compared like with like. */
+  spec?: string;
+  /** Round 13: this line is about equipment. */
+  equip?: EquipLine;
+  /** Round 13: who the line came from when a head combined workers' budgets. */
+  fromId?: string };
+export type EquipKind = "buy" | "repair" | "replace" | "rent" | "service";
+/** An equipment line on a budget: what kind, the listed item it's about, and rental dates. */
+export type EquipLine = { kind: EquipKind; itemId?: string; from?: string; to?: string; why?: string };
+export type BudgetPriority = "urgent" | "normal" | "later";
 export type FundStage = "department" | "committee" | "finance" | "pastor" | "approved" | "returned" | "declined" | "paid" | "closed";
 /**
  * A fund request: a leader asks for money with a budget. It moves along the church's chosen route
@@ -519,7 +538,40 @@ export type FundRequest = {
   /** With no head (or no committee reviewer), the admin may pass it to the right person to decide. */
   delegatedToId?: string;
   report?: { at: string; lines: FundLine[]; returned?: number; note?: string; reviewedById?: string; reviewedAt?: string };
+  /** Round 13: special programme or general church operations. */
+  purposeKind?: "programme" | "general";
+  /** Round 13: the head's or committee's label; urgent needs a reason. */
+  priority?: BudgetPriority; urgentWhy?: string;
+  /** Round 13: a head combined workers' budgets ("head"), or the committee compiled departments' ("committee"). */
+  combinedBy?: "head" | "committee";
+  /** Round 13: the committee approved this department budget into the event budget. */
+  committeeOk?: boolean;
+  /** Round 13: who the committee sent it to. Finance approves; the admin is kept informed. */
+  sentToWho?: "finance" | "admin" | "both";
+  /** Round 13: a later budget for the same event. */
+  supplementOf?: string;
+  /** Round 13: the pastor in charge of finance approved; above the limit the Lead Pastor approves too. */
+  pastorOk?: { byId: string; at: string };
+  /** Round 13: what the head changed before accepting, so the worker sees it. */
+  edits?: { at: string; byId: string; before: FundLine[]; after: FundLine[]; note?: string }[];
+  /** Round 13: notes and suggested figures on lines, when sent back for changes. */
+  asks?: { at: string; byId: string; note?: string; lines: { lineId: string; note?: string; qty?: number; unit?: number }[] }[];
+  /** Round 13: quiet flags finance or a pastor looked at and cleared. */
+  flagsOk?: string[];
+  /** Round 13: the budget task this answers. */
+  taskId?: string;
+  /** Round 13: the issue this budget is for. */
+  issueId?: string;
+  /** Round 13: quote photos, and who will sell or repair it. */
+  quotes?: string[]; vendor?: string;
+  /** Round 13: the head passed the spending report to someone (usually the worker who raised it). */
+  reportById?: string;
+  /** Round 13: where it was declined. */
+  declinedAt?: FundStage;
 };
+/** Round 13: the head asks a worker to prepare a budget. */
+export type BudgetTask = { id: string; groupId: string; byId: string; toId: string; at: string; title: string; brief?: string; due?: string; purposeKind?: "programme" | "general"; eventId?: string;
+  status: "open" | "done" | "cancelled"; fundId?: string };
 /** What someone fills in about a piece of equipment. */
 export type EquipmentFields = {
   name: string; note?: string; model?: string; serial?: string; size?: string; condition?: string; quantity?: number; location?: string; cost?: number; warranty?: string; photo?: string;
@@ -527,6 +579,7 @@ export type EquipmentFields = {
   rows?: { label: string; value: string }[];
 };
 export type EquipmentStatus = "pending" | "returned" | "rejected" | "approved" | "retired";
+export type Condition = "New" | "Good" | "Fair" | "Needs repair" | "Under repair" | "Not working" | "Missing";
 /** A piece of equipment a department owns (round 12). Retired, never deleted. */
 export type Equipment = EquipmentFields & {
   id: string; groupId: string; status: EquipmentStatus; byId: string; at: string;
@@ -536,10 +589,83 @@ export type Equipment = EquipmentFields & {
   /** With no head, the admin may pass it to the right person to decide. */
   delegatedToId?: string;
   history: { at: string; byId: string; action: string; note?: string }[];
+  /** Round 13: one entry for a set (12 baskets), or each tracked on its own. */
+  isSet?: boolean;
+  /** Round 13: last stock-take that checked it. */
+  checkedAt?: string;
+  /** Round 13: rented in for a while, to go back on this date. */
+  rented?: { from?: string; to: string; vendor?: string; fundId?: string };
+  /** Round 13: the budget it was bought on. */
+  fundId?: string;
 };
+/** Round 13: a worker reports a problem with an item; the head accepts, sends back or rejects. */
+export type EquipmentIssue = {
+  id: string; itemId: string; groupId: string; byId: string; at: string;
+  condition: Condition; description: string; photo?: string; lastSeen?: string; solution?: string; fundId?: string;
+  status: "pending" | "accepted" | "returned" | "rejected" | "fixed";
+  history: { at: string; byId: string; action: string; note?: string }[];
+};
+/** Round 13: a periodic check that each item is there and working. */
+export type StockTake = {
+  id: string; groupId: string; byId: string; at: string; due?: string; assigneeIds: string[];
+  status: "open" | "submitted" | "confirmed" | "cancelled";
+  entries: StockEntry[];
+  confirmedById?: string; confirmedAt?: string; handover?: boolean;
+};
+export type StockEntry = { itemId?: string; name?: string; found: "found" | "missing" | "moved"; condition?: Condition; quantity?: number; location?: string; note?: string; photo?: string; byId: string; at: string };
+/** Round 13: borrowing. Inside the church (department to department) or external (leaves the church, or to a person). */
+export type EquipmentLoan = {
+  id: string; kind: "internal" | "external"; groupId: string; toGroupId?: string; byId: string; at: string;
+  items: { itemId: string; name: string; quantity: number }[];
+  purpose: string; where?: string; from: string; to: string; responsibleId?: string;
+  borrower?: { name: string; phone: string; address?: string; organisation?: string; guarantorId?: string; idSeen?: { byId: string; at: string } };
+  deposit?: number;
+  status: "asked" | "requested" | "endorsed" | "approved" | "out" | "returned" | "declined" | "cancelled";
+  handover?: { at: string; byId: string; condition: Condition; photo?: string; signature?: string };
+  back?: { at: string; byId: string; condition: Condition; photo?: string; note?: string; issueId?: string };
+  gateToken?: string;
+  /** Above the church's limit, the Lead Pastor says yes too. */
+  leadOk?: { byId: string; at: string };
+  scans?: { at: string; byId: string; dir: "out" | "in" }[];
+  history: { at: string; byId: string; action: string; note?: string }[];
+};
+/** Round 13: a testimony. Pastors and the admin see every one; members see their own. */
+export type Testimony = {
+  id: string; personId: string; byId: string; at: string;
+  summary: string; labels: string[]; details?: string; voice?: string; voiceSeconds?: number;
+  triggers: TestimonyTrigger[];
+  happenedOn?: string;
+  share: "myself" | "read_named" | "read_anon" | "private";
+  publicOk?: boolean;
+  /** Where and when it's shared: a Sunday service, or a day and session of a programme. */
+  slot?: { kind: "service" | "event"; date: string; meetingName?: string; eventId?: string; sessionId?: string; byId: string; at: string };
+  reply?: { status: "confirmed" | "cant"; at: string; note?: string; suggest?: string };
+  status: "new" | "scheduled" | "shared" | "celebrated";
+  sharedAt?: string; celebrated?: { byId: string; at: string };
+  updates?: { at: string; text: string }[];
+  script?: string;
+  /** Came through the public form. */
+  visitor?: boolean;
+  history: { at: string; byId: string; action: string; note?: string }[];
+};
+export type TestimonyTrigger = { kind: "programme" | "prophetic" | "pastor" | "prayer" | "other"; eventId?: string; date?: string; pastorId?: string; where?: string; prayerId?: string; text?: string };
+/** Round 13: a family link between two people. For "parent" and "guardian", a is the parent. */
+export type Relationship = { id: string; a: string; b: string; kind: "spouse" | "parent" | "guardian" | "sibling"; byId: string; at: string; status: "pending" | "confirmed" };
+/** Round 13: a child's safety details. Parents, the Children's Church head and the lead pastor; teachers of the child's age group. */
+export type ChildSafety = { id: string; allergies?: string; medical?: string; pickup: { name: string; phone?: string; relation?: string }[]; views?: { at: string; byId: string; reason: string }[] };
+/** Round 13: custody notes. The lead pastor, the Children's Church head, and anyone the lead pastor shares them with. */
+export type ChildCustody = { id: string; note: string; byId: string; at: string; sharedWith: string[] };
+/** Round 13: a child checked in to Children's Church, with the code that lets them go home. */
+export type ChildCheckin = { id: string; childId: string; date: string; ageGroup?: string; code: string; byId: string; at: string; pickedAt?: string; pickedById?: string; pickedNote?: string };
 /** How fund requests flow. Set by the pastor or finance lead. */
 export type FinanceSetup = {
   route: 1 | 2 | 3;
+  /** Round 13: the pastor in charge of finance approves at the pastor's stage. */
+  pastorId?: string;
+  /** Round 13: above this amount the Lead Pastor approves too. */
+  leadLimit?: number;
+  /** Round 13: event budgets are paid to the committee in one sum, or to each department its part. */
+  eventPayout?: "committee" | "departments";
   /** Route 3: finance approves and pays up to this amount. */
   limit?: number;
   /** Who in finance reviews requests. Empty: everyone with the review right. */
@@ -547,7 +673,8 @@ export type FinanceSetup = {
   /** The pastor can hide balances from the finance team. */
   hideBalance?: boolean;
   categories?: string[];
-  budgets?: { groupId: string; period: "year" | "quarter"; amount: number }[];
+  /** Optional allowances per department. Round 13: monthly too, and unspent money can carry over. */
+  budgets?: { groupId: string; period: "month" | "quarter" | "year"; amount: number; carry?: boolean }[];
 };
 /** A counselling request. Only the handler and the pastor read what it says. */
 export type CounselRequest = {
@@ -609,7 +736,27 @@ export type ChurchProfile = {
   offeringsAt?: "branch" | "hq";
   regions?: { id: string; name: string; overseerId?: string }[];
   branches?: Branch[];
+  /** Round 13: stock-taking, the gate team and external loans. */
+  equipment?: EquipmentSetup;
+  /** Round 13: testimony labels and how many people share live per service. */
+  testimonies?: { labels?: string[]; perService?: number };
+  /** Round 13: Children's Church age groups and pickup codes. */
+  children?: ChildrenSetup;
+  /** Round 13: drift warning settings. */
+  drift?: { off?: boolean };
 };
+export type EquipmentSetup = {
+  /** Months between stock-takes (default 3); a department can have its own. */
+  stockEvery?: number; groupEvery?: Record<string, number>;
+  /** The department that checks gate passes (e.g. Security), or a chosen team. */
+  gateGroupId?: string; gateTeam?: string[];
+  /** External loans above this value need the Lead Pastor too. */
+  leadAbove?: number;
+  /** Ask "Is it still new?" after this many days (default 60). */
+  newDays?: number;
+};
+export type AgeGroup = { id: string; name: string; from: number; to: number; unitId?: string };
+export type ChildrenSetup = { ageGroups?: AgeGroup[]; pickup?: "sticker" | "phone" | "both" };
 
 export type ChurchLevel = "close" | "growing" | "branches" | "network";
 export type Resource = { id: string; title: string; url: string; kind: "youtube" | "telegram" | "drive" | "podcast" | "website" | "instagram" | "facebook" | "other" };

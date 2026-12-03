@@ -106,8 +106,8 @@ describe("event budgets", () => {
   };
   it("go to the committee first: the head and Finance Lead review, finance can't yet", () => {
     const s = clone(); const f = req(s, {});
-    expect(actionsFor(s, a(s, P.outreach.id), f)).toEqual(["committeeApprove", "committeeReturn"]);
-    expect(actionsFor(s, a(s, P.bursar.id), f)).toEqual(["committeeApprove", "committeeReturn"]); // the committee's Finance Lead
+    expect(actionsFor(s, a(s, P.outreach.id), f)).toEqual(["committeeOk", "committeeApprove", "committeeReturn", "committeeDecline"]);
+    expect(actionsFor(s, a(s, P.bursar.id), f)).toEqual(["committeeOk", "committeeApprove", "committeeReturn", "committeeDecline"]); // the committee's Finance Lead
     expect(actionsFor(s, a(s, P.choir.id), f)).toEqual([]);
   });
   it("only the Lead Pastor gives the final approval", () => {

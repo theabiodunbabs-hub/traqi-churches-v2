@@ -31,7 +31,7 @@ export async function cleanSignature(src: string): Promise<string> {
 }
 
 /** Sign with a finger or a mouse. */
-function DrawPad({ onDone, onCancel }: { onDone: (dataUrl: string) => void; onCancel: () => void }) {
+export function DrawPad({ onDone, onCancel }: { onDone: (dataUrl: string) => void; onCancel: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const [empty, setEmpty] = useState(true);

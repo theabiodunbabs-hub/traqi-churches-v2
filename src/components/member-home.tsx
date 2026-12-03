@@ -1,5 +1,7 @@
 "use client";
 
+import { HomeExtras } from "./home-extras";
+
 import Link from "next/link";
 import { useState } from "react";
 import { EventDuties } from "./event-duties";
@@ -98,6 +100,7 @@ export function MemberHome() {
           </div>
         )}
       </section>
+      <div className="mt-5"><HomeExtras /></div>
 
       <InviteAsks className="mt-4" />
       <ChallengeCards className="mt-4" />

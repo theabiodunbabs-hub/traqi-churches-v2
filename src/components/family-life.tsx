@@ -1,5 +1,7 @@
 "use client";
 
+import { couples as couplesOf, familyGroups } from "@/lib/family";
+
 import Link from "next/link";
 import { useState } from "react";
 import { Baby, Heart, HeartHandshake, User, Users } from "lucide-react";
@@ -25,7 +27,10 @@ export function FamilyLifeCard() {
   // Couples: married people sharing a household; anyone else married counts as one (spouse not in church yet)
   const homes = new Map<string, number>();
   married.forEach((p) => { if (p.householdId) homes.set(p.householdId, (homes.get(p.householdId) ?? 0) + 1); });
-  const couples = [...homes.values()].filter((n) => n >= 2).length;
+  // Round 13: real couples from spouse links; shared homes only when no links have been made yet
+  const linked = couplesOf(state);
+  const couples = linked.length || [...homes.values()].filter((n) => n >= 2).length;
+  const fg = familyGroups(state);
   const children = state.people.filter((p) => p.isChild && !p.inactive);
   const tiles = [
     { label: "Single", n: single.length, icon: User, list: single, tone: "bg-j1" },
@@ -48,6 +53,11 @@ export function FamilyLifeCard() {
             {t.sub && <span className="block text-[12px] text-muted">{t.sub}</span>}
           </button>
         ); })}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-1.5 text-[12.5px]">
+        {([["Parents of toddlers", fg.toddlers], ["Parents of teens", fg.teens], ["Single parents", fg.singleParents], ["Widowed with children", fg.widowed]] as const).filter(([, l]) => l.length).map(([label, list]) => (
+          <button type="button" key={label} onClick={() => setOpen({ title: label, people: [...list] })} className="rounded-full bg-page px-3 py-1.5 ring-1 ring-line hover:ring-brand/40">{label}: <b>{list.length}</b></button>
+        ))}
       </div>
       {(() => {
         const courses = state.programmes.filter((x) => x.owner === "family");
