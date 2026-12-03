@@ -1,5 +1,7 @@
 "use client";
 
+import { ageGroups } from "@/lib/family";
+
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -246,6 +248,15 @@ function Overview({ e }: { e: ChurchEvent }) {
         <div className="card p-4"><p className="num text-[28px] font-semibold text-brand"><CountUp to={c.newContacts} /></p><p className="text-[13px] text-ink-soft">new to the church</p></div>
         <div className="card p-4"><p className="num text-[28px] font-semibold text-glow-ink"><CountUp to={c.pending + c.waitlist} /></p><p className="text-[13px] text-ink-soft">waiting or pending</p></div>
       </div>
+      {(() => {
+        // Round 13: children registered with their parents, by age group and day (for feeding, seats and the children's programme)
+        const kids = c.regs.filter((r) => r.answers?.__child === "yes");
+        if (!kids.length) return null;
+        const groups = ageGroups(state);
+        const by = groups.map((g) => ({ g, n: kids.filter((r) => { const a = Number(r.answers.__age); return a >= g.from && a <= g.to; }).length })).filter((x) => x.n);
+        return <Panel title={`Children (${kids.length})`} className="mb-5"><div className="flex flex-wrap gap-2 text-[13.5px]">{by.map((x) => <span key={x.g.id} className="rounded-full bg-page px-3 py-1.5 ring-1 ring-line">{x.g.name}: <b>{x.n}</b></span>)}</div>
+          {days.length > 1 && <p className="mt-2 text-[13px] text-muted">{days.map((x, i) => `Day ${i + 1}: ${kids.filter((r) => !r.days?.length || r.days.includes(x.d)).length}`).join(" · ")}</p>}</Panel>;
+      })()}
       <div className="grid gap-5 md:grid-cols-[1fr_280px]">
         <Panel title="Each day">
           <ul className="space-y-4">{days.map((x, i) => (

@@ -172,8 +172,8 @@ describe("fund requests: the head of department first", () => {
   });
   it("the head sends it to finance, an event committee, back, or declines; nobody else can, and never the requester", () => {
     const s = clone();
-    expect(actionsFor(s, a(s, P.media.id), fr(s))).toEqual(["headFinance", "headCommittee", "return", "decline"]);
-    expect(actionsFor(s, a(s, P.media.id), fr(s, { eventId: "ev-youth" }))).toEqual(["headCommittee", "return", "decline"]);
+    expect(actionsFor(s, a(s, P.media.id), fr(s))).toEqual(["headFinance", "headCommittee", "headEdit", "return", "decline"]);
+    expect(actionsFor(s, a(s, P.media.id), fr(s, { eventId: "ev-youth" }))).toEqual(["headCommittee", "headEdit", "return", "decline"]);
     for (const id of [worker(s), P.bursar.id, P.lead.id, P.admin.id, P.choir.id]) expect(actionsFor(s, a(s, id), fr(s)), id).toEqual([]);
     expect(seesFund(s, a(s, P.media.id), fr(s))).toBe(true);
     expect(stageLabel(s, fr(s))).toBe("With the head of department");
@@ -208,6 +208,6 @@ describe("fund requests: the head of department first", () => {
   it("an event committee with no reviewer goes to the admin", () => {
     const s = clone(); const e = s.events.find((x) => x.id === "ev-youth")!; e.committee = { members: [], messages: [] };
     expect(committeeFor(s, "ev-youth", worker(s))).toEqual([P.admin.id]);
-    expect(actionsFor(s, a(s, P.admin.id), fr(s, { stage: "committee", eventId: "ev-youth" }))).toEqual(["committeeApprove", "committeeReturn", "delegate"]);
+    expect(actionsFor(s, a(s, P.admin.id), fr(s, { stage: "committee", eventId: "ev-youth" }))).toEqual(["committeeOk", "committeeApprove", "committeeReturn", "committeeDecline", "delegate"]);
   });
 });

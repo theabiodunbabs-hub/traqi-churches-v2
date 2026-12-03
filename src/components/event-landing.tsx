@@ -1197,6 +1197,8 @@ export function RegisterPanel({ e, church, url, closed, full, onRegister, member
   const [mine, setMine] = useState<RegTicket[]>([]);
   const [last, setLast] = useState<RegResult["status"] | null>(null);
   const [invitedBy, setInvitedBy] = useState("");
+  /** Round 13: me and my family. Children use the parent's number; their age helps plan feeding, seats and the children's programme. */
+  const [kids, setKids] = useState<{ firstName: string; age: string }[]>([]);
   // Their own link doesn't count for themselves
   const lockedInviter = inviter && !(asMember && myCode === inviter.code) ? inviter : null;
   const topRef = useRef<HTMLDivElement>(null);
@@ -1253,7 +1255,8 @@ export function RegisterPanel({ e, church, url, closed, full, onRegister, member
     setBusy(true); setErr("");
     const firstName = me.firstName!.trim(), lastName = me.lastName!.trim(), name = joinName(firstName, lastName);
     const answers = genderQ && gender ? { ...me.answers, [genderQ.id]: genderAnswer(genderQ, gender) } : me.answers;
-    const input: RegInput = { ...me, answers, firstName, lastName, name, altPhone: me.altPhone?.trim() || undefined, email: (lockedEmail || me.email!).trim(), type: type as RegType, days: pickDays, guests: 0, others: [],
+    const input: RegInput = { ...me, answers, firstName, lastName, name, altPhone: me.altPhone?.trim() || undefined, email: (lockedEmail || me.email!).trim(), type: type as RegType, days: pickDays, guests: 0,
+      others: kids.filter((k) => k.firstName.trim()).map((k) => ({ firstName: k.firstName.trim(), lastName: me.lastName!.trim(), name: joinName(k.firstName.trim(), me.lastName!.trim()), phone: "", answers: { __child: "yes", __age: k.age.trim() } })),
       category: cat || undefined, categoryToken: chosen?.private ? catToken ?? undefined : undefined, venueCode: venueCode || undefined,
       inviteCode: lockedInviter?.code, invitedBy: lockedInviter ? undefined : invitedBy.trim() || undefined };
     try {
@@ -1369,6 +1372,19 @@ export function RegisterPanel({ e, church, url, closed, full, onRegister, member
                   <span className="flex-1">Day {i + 1}: {fmtDay(d.date, { weekday: "short", day: "numeric", month: "short" })}</span><span className="text-[12.5px] text-[var(--ev-muted)]">{t12(d.start)}</span>
                 </button>
               ); })}</div>
+            </div>
+          )}
+          {type !== "online" && (
+            <div>
+              <span className="mb-1.5 block text-[14px] font-medium">Bringing children? <span className="font-normal text-[var(--ev-muted)]">(optional; they use your number)</span></span>
+              <div className="space-y-1.5">{kids.map((k, i) => (
+                <div key={i} className="grid grid-cols-[1fr_5rem_2rem] gap-1.5">
+                  <input className={field} value={k.firstName} onChange={(x) => setKids(kids.map((y, j) => (j === i ? { ...y, firstName: x.target.value } : y)))} placeholder="Child's first name" aria-label="Child's first name" />
+                  <input className={field} inputMode="numeric" value={k.age} onChange={(x) => setKids(kids.map((y, j) => (j === i ? { ...y, age: x.target.value.replace(/\D/g, "").slice(0, 2) } : y)))} placeholder="Age" aria-label="Age" />
+                  <button type="button" onClick={() => setKids(kids.filter((_, j) => j !== i))} aria-label="Remove child" className="text-[var(--ev-muted)]">✕</button>
+                </div>
+              ))}</div>
+              {kids.length < 8 && <button type="button" onClick={() => setKids([...kids, { firstName: "", age: "" }])} className="mt-1.5 text-[14px] font-medium text-[var(--ev-accent)]">+ Add a child</button>}
             </div>
           )}
           {lockedInviter ? (

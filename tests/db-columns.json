@@ -39,6 +39,16 @@
   "person_id",
   "updated_at"
  ],
+ "budget_tasks": [
+  "id",
+  "church_id",
+  "data",
+  "group_id",
+  "by_id",
+  "to_id",
+  "status",
+  "updated_at"
+ ],
  "care_notes": [
   "id",
   "church_id",
@@ -55,6 +65,27 @@
   "data",
   "by_id",
   "participant_ids",
+  "updated_at"
+ ],
+ "child_checkins": [
+  "id",
+  "church_id",
+  "data",
+  "child_id",
+  "date",
+  "updated_at"
+ ],
+ "child_custody": [
+  "id",
+  "church_id",
+  "data",
+  "by_id",
+  "updated_at"
+ ],
+ "child_safety": [
+  "id",
+  "church_id",
+  "data",
   "updated_at"
  ],
  "church_invites": [
@@ -128,6 +159,53 @@
   "data",
   "person_id",
   "programme_id",
+  "updated_at"
+ ],
+ "equipment": [
+  "id",
+  "church_id",
+  "data",
+  "group_id",
+  "status",
+  "by_id",
+  "updated_at"
+ ],
+ "equipment_issues": [
+  "id",
+  "church_id",
+  "data",
+  "item_id",
+  "group_id",
+  "by_id",
+  "status",
+  "updated_at"
+ ],
+ "equipment_loans": [
+  "id",
+  "church_id",
+  "data",
+  "group_id",
+  "to_group_id",
+  "by_id",
+  "status",
+  "kind",
+  "updated_at"
+ ],
+ "event_challenges": [
+  "id",
+  "church_id",
+  "data",
+  "event_id",
+  "status",
+  "by_id",
+  "updated_at"
+ ],
+ "event_notes": [
+  "id",
+  "church_id",
+  "data",
+  "event_id",
+  "by_id",
   "updated_at"
  ],
  "events": [
@@ -217,6 +295,15 @@
   "church_id",
   "data",
   "by_id",
+  "updated_at"
+ ],
+ "meeting_rsvps": [
+  "id",
+  "church_id",
+  "data",
+  "person_id",
+  "kind",
+  "ref_id",
   "updated_at"
  ],
  "meetings": [
@@ -325,6 +412,17 @@
   "person_id",
   "updated_at"
  ],
+ "relationships": [
+  "id",
+  "church_id",
+  "data",
+  "a_id",
+  "b_id",
+  "kind",
+  "status",
+  "by_id",
+  "updated_at"
+ ],
  "role_assignments": [
   "id",
   "church_id",
@@ -353,6 +451,23 @@
   "church_id",
   "data",
   "by_id",
+  "updated_at"
+ ],
+ "stock_takes": [
+  "id",
+  "church_id",
+  "data",
+  "group_id",
+  "status",
+  "updated_at"
+ ],
+ "testimonies": [
+  "id",
+  "church_id",
+  "data",
+  "person_id",
+  "by_id",
+  "status",
   "updated_at"
  ],
  "transfers": [
@@ -388,41 +503,6 @@
   "church_id",
   "data",
   "person_id",
-  "updated_at"
- ],
- "equipment": [
-  "id",
-  "church_id",
-  "data",
-  "group_id",
-  "status",
-  "by_id",
-  "updated_at"
- ],
- "event_challenges": [
-  "id",
-  "church_id",
-  "data",
-  "event_id",
-  "status",
-  "by_id",
-  "updated_at"
- ],
- "event_notes": [
-  "id",
-  "church_id",
-  "data",
-  "event_id",
-  "by_id",
-  "updated_at"
- ],
- "meeting_rsvps": [
-  "id",
-  "church_id",
-  "data",
-  "person_id",
-  "kind",
-  "ref_id",
   "updated_at"
  ]
 }

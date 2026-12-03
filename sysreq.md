@@ -5,7 +5,7 @@
 
 **Follow every person from their first visit to leadership, and give every pastor a clear view of the people in their care.**
 
-![Version](https://img.shields.io/badge/spec-v12.0-4F46E5) ![Stack](https://img.shields.io/badge/Next.js-15-black) ![React](https://img.shields.io/badge/React-19-61DAFB) ![DB](https://img.shields.io/badge/Supabase-Postgres-3ECF8E) ![Tests](https://img.shields.io/badge/tests-119%20passing-22C55E)
+![Version](https://img.shields.io/badge/spec-v13.0-4F46E5) ![Stack](https://img.shields.io/badge/Next.js-15-black) ![React](https://img.shields.io/badge/React-19-61DAFB) ![DB](https://img.shields.io/badge/Supabase-Postgres-3ECF8E) ![Tests](https://img.shields.io/badge/tests-289%20passing-22C55E)
 
 </div>
 
@@ -291,7 +291,7 @@ stateDiagram-v2
 - **ROL-2** Admin changes wait for pastor approval (`role_change_guard`). Only the lead pastor changes sensitive abilities (`role_perm_guard`).
 - **ROL-3** Department heads can appoint **assistants** with a title and chosen abilities (`people.edit`, `rollcall`, `message`, `followup.assign`, `headcount`, `checkin`…).
 - **ROL-4** Derived abilities come from department tags, not roles: leading the `family` department makes someone **Family Life head** (`leadsFamilyLife`). The same applies to training, welfare, follow-up and membership.
-- **ROL-5** Branch pastors are limited to their branch *in the app*. ⚠️ *Known gap:* database reads across branches are not yet restricted.
+- **ROL-5** Branch pastors and regional overseers see only their own branches, in the app and in the database (round 13: `has_perm_wide`, `my_branches`, the "see people" rule).
 
 ---
 
@@ -672,6 +672,50 @@ stateDiagram-v2
 | EQP-3 | Retired, never deleted (no delete policy). Everything is in the activity log (`equipment_log`). |
 | EQP-4 | Seen by the department (and its units), its heads, finance, the pastorate and the admin. |
 
+### 10.5 Resources › Budgets (round 13)
+
+Budgets moved from Services to a new **Resources** menu with Equipment. Workers see **Raise a budget**; anyone who reviews at some stage (heads and assistants, committee reviewers, finance, the admin, pastors, whoever stands in) sees **Budgets** (`reviewsBudgets`). Old `/funds` links redirect to `/budgets`.
+
+```mermaid
+flowchart LR
+  W[Worker] -->|programme or general| H[Head of department]
+  H -->|edit, combine, label| C{Programme?}
+  C -->|yes| CM[Committee head and assistant]
+  C -->|no| F[Finance]
+  CM -->|approve each department, compile| F
+  F -->|admin informed| P[Pastor in charge]
+  P -->|above the limit| L[Lead Pastor]
+  P --> PAID[Paid]
+  L --> PAID
+  CM -. send back .-> H
+  F -. send back .-> H
+  H -. changes asked .-> W
+```
+
+| ID | Requirement |
+|---|---|
+| BUD-1 | **Raise a budget** starts with *For a special programme* or *For general church operations*. A worker's budget goes to their head only. |
+| BUD-2 | The worker sees four states only: *With your head*, *Your head asked for changes*, *Accepted by your head*, *Not accepted* (`workerState`). Nothing after the head, unless the head passes them the receipts. |
+| BUD-3 | Changes asked: the head's minute, comments on lines and suggested figures the worker accepts one by one (`asks`). The head can also **edit and accept**; the worker sees what changed (`edits`). |
+| BUD-4 | The head **combines** workers' budgets going the same way into one department budget (`combinedBy: "head"`, grouped by worker, identical items can be merged), labels it *Urgent* (reason needed), *Normal* or *Can wait*, and can **ask a worker to prepare one** (`budget_tasks`). |
+| BUD-5 | Programme budgets go to the committee's head and assistant (and Finance Lead), who **approve each department's budget into the event budget**, send it back to its head, or reject it, then **compile** the approved ones and send them to **Finance, Admin or both**. Finance approves; the admin is informed unless they handle finance. Late needs go as a **supplementary** budget. |
+| BUD-6 | Anything sent back by the committee, finance or a pastor returns to the **head**, never the worker (`fund_from_worker`). |
+| BUD-7 | The **pastor in charge of finance** approves at the pastor's stage; above `leadLimit` the Lead Pastor gives the final approval (`pastorOk`). Event budgets stay with the Lead Pastor. |
+| BUD-8 | Event money is paid to the committee in one sum or to each department its part (`finance.eventPayout`). |
+| BUD-9 | **Equipment lines**: any line can be switched to equipment (Buy, Repair, Replace, Rent, Service) and linked to a listed item; Traqi suggests the link when a line matches one. After payment: add what was bought, retire what was replaced, track rentals, mark repairs. |
+| BUD-10 | **Smart, without AI**: price memory with dates and *similar item* labels; "we already have this" with a reason to buy more; combining help; deadline realism from how long approvals usually take; stuck budgets; **money going out** (outflow only); optional allowances (monthly, quarterly or yearly, with carry-over; event budgets outside); quiet flags for finance and pastors (information only, *Checked, it's fine*); plain summaries; start from last year's event budget; planned against actual and cost per person. |
+| BUD-11 | The spending report starts filled in from the approved budget; differences and the balance to return are worked out. |
+
+### 10.6 Equipment, issues, stock-taking and borrowing (round 13)
+
+| ID | Requirement |
+|---|---|
+| EQP-5 | **Condition is a label** shown everywhere: ✨ New, ✅ Good, 🟡 Fair, 🔧 Needs repair, 🛠️ Under repair, ⛔ Not working, ❓ Missing (colour and icon). New items need a name, a condition and a quantity (`equipment_condition_check`). |
+| EQP-6 | Adding items: suggestions as you type, *Keep as one set* or *Track each one*, *Add another like this*, *Add several*, add from a paid budget, the last location remembered. After about two months as New, the head is asked "Still new?". |
+| EQP-7 | **Log an issue**: item, condition now, description (and when/where last seen if missing), photo, a suggested solution and/or a budget. The head accepts (the label changes), sends back or rejects (`equipment_issues`). Duplicate, warranty and repair-history hints. |
+| EQP-8 | **Stock-taking** every quarter by default (the admin changes it; a department can have its own), counted from the last one; a phone checklist (found, missing or moved; condition; quantity); the head confirms and the list updates; *last checked*; handover stock-takes (`stock_takes`). |
+| EQP-9 | **Borrowing inside the church**: a worker asks, their head approves, the lending head approves; the admin is informed. **External** (leaves the church, or to a person): the owner's head endorses, the admin approves (the Lead Pastor too above `leadAbove`); guarantor for non-members; *ID seen* (no number stored); signature at handover; a **gate pass** with a QR code scanned by Security or a chosen team (`gate_pass`, every scan logged); bookings never clash; overdue reminders (`equipment_loans`). |
+
 ### 10.4 When there is no head (round 12)
 
 `headFor` (`src/lib/heads.ts`) and `head_for` in the database: the unit's head, else its department's head, else the admins, else the Lead Pastor, else a pastor; never whoever raised it. Used for equipment, the department stage and committees with no reviewer. The same idea applies to joining a department (admin as well as pastors), welfare minutes (a department or the Welfare team with no head) and assigning first-timers (no follow-up head).
@@ -704,6 +748,17 @@ flowchart LR
 - Members send requests, which can be anonymous. They are seen by the lead pastor, pastors, Membership Ministry and anyone the lead pastor adds (`sees_prayers`). Readers tap "Prayed". Prayer requests are **never downloaded**.
 
 ---
+
+### 11.4 Testimonies (round 13)
+
+| ID | Requirement |
+|---|---|
+| TST-1 | Anyone shares from Home (also for a child or someone else): one-sentence summary, up to two labels, the story as words **or** a voice note (recorded in Traqi, mono about 24 kbps, up to 3 minutes; WhatsApp-style uploads up to 2 MB), what triggered it (a past programme, a Sunday's prophetic word, a pastor's words, an answered prayer, other), and one sharing choice: share it myself, read with my name, read without my name, or pastors only. |
+| TST-2 | The admin and the pastorate see every testimony; members see their own (`testimonies`). Voice notes are private (`voice` bucket, signed links). |
+| TST-3 | The admin or a pastor schedules it to a service, or to a programme's **day and session**, only on days the person registered to attend; not registered: the message carries the registration link. The limit of live sharers per service is the church's. |
+| TST-4 | The person confirms, or says they can't and suggests another date; it goes back to whoever scheduled it. Reminders before the day; an alert when a slot isn't confirmed. |
+| TST-5 | Reading scripts (names removed when anonymous, phone numbers always), an A4 PDF of the chosen testimonies sorted by date and label, *Celebrated / followed up*, updates. |
+| TST-6 | Fruit: *Testimonies this month* in the leadership meeting, per programme in its report, by Sunday and by pastor. Visitors share at `/testify/{church}`, become first-timers and are invited to fill the membership form. |
 
 ## 12. Classes, courses & Family Life
 
@@ -738,6 +793,18 @@ flowchart TB
 
 ---
 
+### 12.2 Children and family (round 13)
+
+| ID | Requirement |
+|---|---|
+| FAM-1 | Households with roles (head, spouse, child, dependant, other) and family links (spouse, parent, guardian, sibling; `relationships`). A link to an adult with their own account waits for them to confirm. A spouse not in the church is a light record (`outsider`). |
+| FAM-2 | **My family** on Home: members add children (into their home) and a spouse (`add_family_member`). The profile shows the **family tree** (grandparents, parents, spouse, siblings, children, grandchildren). Family Life counts real couples from spouse links and groups parents (toddlers, teens), single parents and widowed parents. |
+| FAM-3 | A child's record: age, age group (Crèche 0–2, Toddlers/Beginners 3–5, Juniors 6–8, Pre-teens 9–12, Teens 13–17; the church renames them and can set each group's teachers' unit), school class, milestones; **safety** (allergies, medical notes, who may collect them; `child_safety`); **custody** notes (`child_custody`). |
+| FAM-4 | Who sees what: parents everything about their own children; the Lead Pastor and the Children's Church head everything; whoever oversees Children's Church (its overseeing pastor, or the heads of the department that supervises it, often Family Life) the full view; the pastorate, admin and Family Life head basic and family; teachers of the age group allergies and pickups; the check-in team an allergy icon; everyone else nothing. Custody notes: the Lead Pastor, the Children's Church head, who wrote it, and whoever the Lead Pastor shares it with. |
+| FAM-5 | **Emergency**: a pastor or the Family Life head opens a child's medical notes with a reason; it's logged and the parents are told (`child_emergency`). |
+| FAM-6 | **Children's check-in** with pickup codes (stickers, the parent's phone, or both); brothers and sisters share a code; no match, no release; "Call parent to the door" (`child_checkins`). |
+| FAM-7 | Events: register children with you (they use your number, with their age); children by age group and day on the event page. Teens (13–17) get their own login from a parent (`invite_my_child`); at 18 the admin makes them their own adult record. |
+
 ## 13. Messages, notifications & email
 
 | ID | Requirement |
@@ -769,6 +836,11 @@ gantt
 - Sending stops before the provider's daily limit (100 a day on Resend's free plan). While `EMAIL_SENDING` isn't `on`, every email is logged in `email_log` as *skipped*.
 
 ---
+
+### 13.2 Drifting away and the weekly pastor's brief (round 13)
+
+- **Drift warning** (`drift.ts`): attendance against the person's own usual pattern, missed department meetings, a class with no progress in a month, unanswered calls; a recent testimony counts the other way; a recent welfare need raises care priority. Levels: *Watch*, *Drifting*, *Needs a call now*, each with plain reasons and the carer (department head, then overseeing pastor, then follow-up worker). Never children, people marked away, or people whose attendance isn't recorded. Families drifting together are shown together. Pastors see their scope; heads their own departments. `/drift`, Home cards.
+- **Weekly brief** (`brief.ts`): three people to call, last Sunday in a line, new testimonies, one department to check on, what's waiting on them, what's coming up. On every pastor's Home, and by email on Mondays at 7:00 AM (`email_brief`, kind `brief`).
 
 ## 14. Public pages & links
 
@@ -883,6 +955,7 @@ Committee, duty teams, check-in link and day plans live inside `events.data`. Ea
 | `0018_round10` | Round 10: invite names and links, who invited whom, face cards, phone numbers with country code (also `traqi-database-round-10.sql`) |
 | `0019_round11` | Round 11: `event_challenges` and the boards (also `traqi-database-round-11.sql`) |
 | `0020_round12` | Round 12: `equipment`, `fund_guard`, standing in for a missing head (also `traqi-database-round-12.sql`) |
+| `0021_round13` | Round 13: branch privacy, households, budgets (`fund_guard` v2, `budget_tasks`), equipment issues, stock-takes, loans and gate passes, testimonies and voice notes, family links, child safety, custody and check-ins, the weekly brief email (also `traqi-database-round-13.sql`) |
 | `0014_event_form_names` | Round 6: `register_event` saves first and last name and the alternative number, and requires email (also `traqi-database-round-6.sql`) |
 
 ---
@@ -905,7 +978,7 @@ Committee, duty teams, check-in link and day plans live inside `events.data`. Ea
 | ⚡ Performance | NFR-P1 | Sign-in loads the church in one trip. Saves write only what changed. |
 | | NFR-P2 | The church's colours paint first, with no flash of the default theme. |
 | 🌐 Availability | NFR-A1 | Offline page cache. A dropped connection keeps the last copy on screen. |
-| 🧪 Quality | NFR-Q1 | `npm test` must pass (119 tests) and `tsc` must be clean before release. Every saved field must be a real database column (`tests/db-columns.json`). |
+| 🧪 Quality | NFR-Q1 | `npm test` must pass (289 tests) and `tsc` must be clean before release. Every saved field must be a real database column (`tests/db-columns.json`). |
 | 📈 Scale | NFR-X1 | Multi-tenant by `church_id`, with branches and regions for networks. Plans by member count (free in early access). |
 
 ---
@@ -992,6 +1065,7 @@ preview/           single-file click-through preview (npm run preview:build)
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-12-03 | 13.0 | **Round 13: Resources, testimonies, children and family, drift and the weekly brief.** Resources menu (Budgets and Equipment). Budgets: worker and reviewer views, head edits and combines, budget tasks, priority labels, committee approves/compiles/sends to Finance, Admin or both, pastor in charge with a Lead Pastor limit, payouts per department, equipment lines, smart features without AI. Equipment: condition labels, issues, stock-taking, borrowing inside and outside the church with gate passes. Testimonies with voice notes, scheduling and confirmation, A4 PDF, fruit, public form. Children and family: households with roles, family links and tree, child safety and custody layers, emergency access, check-in with pickup codes, family registration, teen logins. Drift warning and weekly brief (Home and Monday email). Security: branch privacy in the database, households rule, children hidden from workers. Migration 0021. |
 | 2026-11-30 | 12.0 | **Round 12: equipment and budgets.** Departments list what they own (members' items and changes wait for the head); budgets refer to listed items with a copy kept; every request a member raises for a department goes to its head first; nobody moves on their own request; the admin stands in or passes it on where a head or committee reviewer is missing (also joining a department, welfare minutes, first-timer assignment). `fund_guard` replaces `fund_event_guard` and checks every stage of every request. Migration 0020. |
 | 2026-11-30 | 11.0 | **Round 11: invite challenges.** Many per event, two boards, trend, departments, conversion, direct invite analysis, Excel, Home cards. Boards are worked out in the database without contact details. Migration 0019. |
 | 2026-11-30 | 10.0 | **Round 10: invite links.** One invite name per login, who invited each registration worked out in the database, "Yes or No?" for close names, corrections by the committee, the rule for which link is copied, face cards (a member's picture on their invite, with a switch and two frames), the landscape invite in three themes, phone numbers with country codes and placeholders on every typed field. Link previews now draw WebP flyers. The square share picture no longer overlaps its QR code. SQL tests on the real migrations. Migration 0018. |

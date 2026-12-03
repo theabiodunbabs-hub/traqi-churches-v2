@@ -7,7 +7,9 @@ import {
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { ago, fullName, money } from "@/lib/format";
-import { actionsFor, firstStage, linesTotal, stageLabel, stageTone, totalOf } from "@/lib/funds";
+import { actionsFor, backToHead, firstStage, linesTotal, stageLabel, stageTone, totalOf } from "@/lib/funds";
+import { lastLike, plannedVsActual, sharedItems } from "@/lib/budgets";
+import { eventFruit } from "@/lib/testimonies";
 import { COMMITTEE_PERMS, committeeRights, nextCommitteeMeeting, rsvpId, rsvpsFor } from "@/lib/event-mgmt";
 import { eventPath } from "@/lib/events";
 import type { ChurchEvent, Committee, CommitteeMeeting, CommitteePerm, EventNote } from "@/lib/types";
@@ -139,63 +141,87 @@ function LandingLink({ e }: { e: ChurchEvent }) {
   );
 }
 
-// ---------------- D. Budgets and requests for funds ----------------
+// ---------------- D. Budgets ----------------
+/**
+ * Round 13: every budget for this programme comes to the committee's head and assistant (and Finance Lead) first.
+ * They approve each department's budget into the event budget, send it back to its head, or reject it, then compile
+ * the approved ones into one event budget and send it to Finance, the Admin, or both. Late needs go as a supplementary budget.
+ */
 function Budgets({ e }: { e: ChurchEvent }) {
   const { state, access, me, put, putMany, newId } = useStore();
   const [note, setNote] = useState("");
+  const [sendTo, setSendTo] = useState<"finance" | "admin" | "both">("finance");
   if (!access || !me) return null;
   const r = committeeRights(e, access);
-  // Committee-level reviewers: head, assistant, Finance Lead, or a member given the budget right (not the pastorate, who review later)
   const reviews = r.heads || r.financeLead || !!e.committee?.members.find((m) => m.personId === me.id)?.perms?.includes("budget");
   const nameOf = (id?: string) => fullName(state.people.find((x) => x.id === id));
   const all = state.funds.filter((f) => f.eventId === e.id);
   const mine = all.filter((f) => f.byId === me.id);
-  // With no reviewer, the admin stands in; nobody moves on their own request
   const moves = (f: (typeof all)[number]) => actionsFor(state, access, f).includes("committeeApprove");
-  const shown = reviews || r.picks ? all.filter((f) => !f.childIds?.length) : mine;
-  const combined = all.filter((f) => f.childIds?.length);
-  const waiting = shown.filter((f) => f.stage === "committee" && !f.parentId);
-  const acked = waiting.filter((f) => f.byId !== me.id && f.history.some((h) => h.action === "Acknowledged by the committee"));
+  const shown = (reviews || r.picks ? all.filter((f) => f.combinedBy !== "committee") : mine).filter((f) => !f.parentId || state.funds.find((x) => x.id === f.parentId)?.combinedBy === "committee");
+  const compiled = all.filter((f) => f.combinedBy === "committee");
+  const ready = shown.filter((f) => f.stage === "committee" && !f.parentId && f.committeeOk && f.byId !== me.id);
   const canRaise = r.member || state.groups.some((g) => (access.leads.has(g.id) || g.memberIds.includes(me.id) || g.assistants?.some((a) => a.personId === me.id)) && g.kind === "department");
   const step = (f: (typeof all)[number], patch: Partial<(typeof all)[number]>, action: string, log: string) => { put("funds", { ...f, ...patch, history: [...f.history, { at: nowISO(), byId: me.id, action, note: note.trim() || undefined }] }, log); setNote(""); toast(action); };
+  const pv = plannedVsActual(state, e.id);
+  const shared = sharedItems(state, e.id);
+  const prev = lastLike(state, e);
   return (
-    <Panel title={<span className="flex items-center gap-2"><Banknote size={17} className="text-brand" /> Budgets and requests for funds</span>}
-      action={canRaise && <Link href={`/funds?new=1&event=${e.id}`}><Button variant="primary"><Banknote size={15} /> Raise a budget</Button></Link>}>
-      <p className="mb-3 text-[13.5px] text-ink-soft">Every request for this event comes to the committee first ({[e.committee?.headId, e.committee?.assistantId, e.committee?.financeLeadId].filter(Boolean).map(nameOf).join(", ") || "the head and assistant"}), then church finance, then the Lead Pastor.</p>
-      {combined.map((f) => <Link key={f.id} href={`/funds?id=${f.id}`} className="mb-2 flex items-center justify-between rounded-2xl bg-brand-soft px-4 py-3 text-[14px]"><span>{f.title} · <b className="num">{money(totalOf(state, f))}</b></span><Badge tone={stageTone(f)}>{stageLabel(state, f)}</Badge></Link>)}
+    <Panel title={<span className="flex items-center gap-2"><Banknote size={17} className="text-brand" /> Budgets</span>}
+      action={canRaise && <Link href={`/budgets?new=1&event=${e.id}`}><Button variant="primary"><Banknote size={15} /> Raise a budget</Button></Link>}>
+      <p className="mb-3 text-[13.5px] text-ink-soft">Every budget for this programme comes to the committee first ({[e.committee?.headId, e.committee?.assistantId, e.committee?.financeLeadId].filter(Boolean).map(nameOf).join(", ") || "the head and assistant"}), then church finance, then the Lead Pastor.</p>
+      {pv.planned > 0 && (
+        <div className="mb-3 grid grid-cols-2 gap-2 text-center text-[12.5px] sm:grid-cols-4">
+          <span className="rounded-xl bg-page p-2.5">Requested<b className="num block text-[14px]">{money(pv.planned)}</b></span>
+          <span className="rounded-xl bg-page p-2.5">Approved<b className="num block text-[14px]">{money(pv.approved)}</b></span>
+          <span className="rounded-xl bg-page p-2.5">Paid<b className="num block text-[14px]">{money(pv.paid)}</b></span>
+          <span className="rounded-xl bg-page p-2.5">{pv.spent ? "Spent" : "Per person"}<b className="num block text-[14px]">{money(pv.spent || pv.perPerson)}</b></span>
+        </div>
+      )}
+      {prev && reviews && <p className="mb-3 text-[13px] text-muted">Planning from last time? <Link className="font-medium text-brand" href={`/events/${prev.id}`}>{prev.title}</Link> spent {money(plannedVsActual(state, prev.id).spent || plannedVsActual(state, prev.id).paid)}{plannedVsActual(state, prev.id).perPerson ? ` (${money(plannedVsActual(state, prev.id).perPerson)} per person)` : ""}.</p>}
+      {shared.length > 0 && reviews && <p className="mb-3 rounded-xl bg-brand-soft px-3 py-2 text-[13px] text-brand">Asked for by more than one department: {shared.map((x) => `${x.item} (${x.departments} departments, ${x.qty} in all)`).join("; ")}. Buy once?</p>}
+      {compiled.map((f) => <Link key={f.id} href={`/budgets?id=${f.id}`} className="mb-2 flex items-center justify-between rounded-2xl bg-brand-soft px-4 py-3 text-[14px]"><span>{f.supplementOf ? "Supplementary: " : ""}{f.title} · <b className="num">{money(totalOf(state, f))}</b></span><Badge tone={stageTone(f)}>{stageLabel(state, f)}</Badge></Link>)}
       {shown.length === 0 ? <p className="text-sm text-muted">No budgets yet.</p> : (
         <ul className="divide-y divide-line">{shown.map((f) => {
-          const ok = f.history.some((h) => h.action === "Acknowledged by the committee");
           const atCommittee = f.stage === "committee" && !f.parentId;
           return (
             <li key={f.id} className="flex flex-wrap items-center gap-3 py-2.5">
-              <Link href={`/funds?id=${f.id}`} className="min-w-[10rem] flex-1"><b className="block text-[14px] font-medium">{f.title}</b><span className="text-[12.5px] text-muted">{state.groups.find((g) => g.id === f.groupId)?.name ?? "Committee"} · {nameOf(f.byId)}</span></Link>
-              <b className="num">{money(linesTotal(f.lines))}</b>
-              {f.parentId ? <Badge tone="good">Combined</Badge> : <Badge tone={stageTone(f)}>{stageLabel(state, f)}</Badge>}
+              <Link href={`/budgets?id=${f.id}`} className="min-w-[10rem] flex-1"><b className="block text-[14px] font-medium">{f.title}</b><span className="text-[12.5px] text-muted">{state.groups.find((g) => g.id === f.groupId)?.name ?? "Committee"} · {nameOf(f.byId)}</span></Link>
+              <b className="num">{money(totalOf(state, f))}</b>
+              {f.parentId ? <Badge tone="good">In the event budget</Badge> : f.committeeOk && atCommittee ? <Badge tone="good">Approved by the committee</Badge> : <Badge tone={stageTone(f)}>{stageLabel(state, f)}</Badge>}
               {atCommittee && moves(f) && (
                 <span className="flex flex-wrap gap-1">
-                  <Button variant="primary" className="py-1.5 text-[13px]" onClick={() => step(f, { stage: firstStage(state), returnedFrom: undefined, returnedTo: undefined }, f.returnedTo === "committee" ? "Clarified by the committee and sent again to finance" : "Approved by the committee and sent to church finance", `approved ${f.title} at committee level`)}><Send size={13} /> {f.returnedTo === "committee" ? "Resend" : "Approve"}</Button>
-                  {!f.returnedTo && !ok && reviews && <Button className="py-1.5 text-[13px]" onClick={() => step(f, {}, "Acknowledged by the committee", `acknowledged the ${f.title} budget`)}><Check size={13} /> Hold to combine</Button>}
-                  <Button className="py-1.5 text-[13px]" aria-label="Send back to the person who raised it" onClick={() => { if (!note.trim()) return toast("Write a note below first"); step(f, { stage: "returned", returnedFrom: "committee", returnedTo: "initiator" }, "Sent back by the committee", `sent back the ${f.title} budget`); }}><CornerUpLeft size={13} /></Button>
+                  {!f.committeeOk && !f.returnedTo && <Button variant="primary" className="py-1.5 text-[13px]" onClick={() => step(f, { committeeOk: true }, "Approved by the committee into the event budget", `approved the ${f.title} budget`)}><Check size={13} /> Approve</Button>}
+                  {f.returnedTo === "committee" && <Button variant="primary" className="py-1.5 text-[13px]" onClick={() => step(f, { stage: firstStage(state), returnedFrom: undefined, returnedTo: undefined, sentToWho: sendTo }, "Clarified by the committee and sent again", `sent ${f.title} again`)}><Send size={13} /> Send again</Button>}
+                  <Button className="py-1.5 text-[13px]" onClick={() => { if (!note.trim()) return toast("Write a note below first"); step(f, backToHead(state, f) ? { stage: "department", returnedFrom: "committee", committeeOk: undefined } : { stage: "returned", returnedFrom: "committee", returnedTo: "initiator", committeeOk: undefined }, backToHead(state, f) ? "Sent back to the head by the committee" : "Sent back by the committee", `sent back the ${f.title} budget`); }}><CornerUpLeft size={13} /> Send back</Button>
+                  <Button className="py-1.5 text-[13px]" onClick={() => { if (!note.trim()) return toast("Write the reason below first"); step(f, { stage: "declined", declinedAt: "committee" }, "Rejected by the committee", `rejected the ${f.title} budget`); }}><X size={13} /> Reject</Button>
                 </span>
               )}
             </li>
           );
         })}</ul>
       )}
-      {reviews && waiting.length > 0 && <input className={cx(inputCls, "mt-3")} value={note} onChange={(ev) => setNote(ev.target.value)} placeholder="Comment: what needs correcting, or extra justification for finance" />}
-      {reviews && acked.length > 1 && (
-        <Button className="mt-3" onClick={() => {
-          const pid = newId("fr");
-          const total = acked.reduce((t, f) => t + linesTotal(f.lines), 0);
-          putMany("funds", [
-            { id: pid, byId: me.id, at: nowISO(), title: `${e.title}: event budget`, purpose: `Combined budget from ${acked.length} requests.`, category: "Events", eventId: e.id, lines: [], childIds: acked.map((f) => f.id),
-              stage: firstStage(state), history: [{ at: nowISO(), byId: me.id, action: `Approved and combined by the committee (${money(total)})` }], payments: [] },
-            ...acked.map((f) => ({ ...f, parentId: pid, history: [...f.history, { at: nowISO(), byId: me.id, action: "Combined and sent to finance" }] })),
-          ], `sent the ${e.title} budget to finance`);
-          toast("Sent to finance as one request");
-        }}><Send size={15} /> Combine {acked.length} held budgets and send to finance ({money(acked.reduce((t, f) => t + linesTotal(f.lines), 0))})</Button>
+      {reviews && shown.some((f) => f.stage === "committee") && <input className={cx(inputCls, "mt-3")} value={note} onChange={(ev) => setNote(ev.target.value)} placeholder="Your minute: what needs correcting, why it's rejected, or justification for finance" />}
+      {reviews && ready.length > 0 && (
+        <div className="mt-3 rounded-2xl bg-page p-3 ring-1 ring-line">
+          <p className="mb-2 text-[13.5px]">Compile {ready.length} approved budget{ready.length > 1 ? "s" : ""} into {compiled.length ? "a supplementary" : "the"} event budget ({money(ready.reduce((t, f) => t + totalOf(state, f), 0))}) and send to:</p>
+          <div className="mb-2 flex flex-wrap gap-1.5">{(["finance", "admin", "both"] as const).map((k) => <button type="button" key={k} onClick={() => setSendTo(k)} className={cx("min-h-9 rounded-full px-3 text-[13px] ring-1", sendTo === k ? "bg-deep text-white ring-deep" : "bg-surface ring-line")}>{k === "finance" ? "Finance" : k === "admin" ? "Admin" : "Both"}</button>)}</div>
+          <p className="mb-2 text-[12px] text-muted">Finance approves. The admin is kept informed (and approves only if they handle finance).</p>
+          <Button variant="primary" onClick={() => {
+            const pid = newId("fr");
+            const total = ready.reduce((t, f) => t + totalOf(state, f), 0);
+            const first = compiled.find((f) => !f.supplementOf);
+            putMany("funds", [
+              { id: pid, byId: me.id, at: nowISO(), title: first ? `${e.title}: supplementary budget` : `${e.title}: event budget`, purpose: `Compiled from ${ready.length} department budget${ready.length > 1 ? "s" : ""}.`, category: "Events", eventId: e.id, purposeKind: "programme",
+                lines: [], childIds: ready.map((f) => f.id), combinedBy: "committee", sentToWho: sendTo, supplementOf: first?.id,
+                stage: firstStage(state), history: [{ at: nowISO(), byId: me.id, action: `Compiled by the committee and sent to ${sendTo === "both" ? "finance (admin informed)" : sendTo === "admin" ? "the admin" : "finance"} (${money(total)})`, note: note.trim() || undefined }], payments: [] },
+              ...ready.map((f) => ({ ...f, parentId: pid, history: [...f.history, { at: nowISO(), byId: me.id, action: "Compiled into the event budget" }] })),
+            ], `sent the ${e.title} budget on`);
+            setNote(""); toast("Sent on as one budget");
+          }}><Send size={15} /> Compile and send</Button>
+        </div>
       )}
+      {(() => { const fr = eventFruit(state, e.id); return fr.count > 0 ? <p className="mt-4 rounded-xl bg-good-soft px-3 py-2 text-[13px]">Fruit: {fr.count} testimon{fr.count === 1 ? "y" : "ies"} so far{fr.byLabel.length ? ` (${fr.byLabel.slice(0, 3).map(([l, n]) => `${n} ${l.toLowerCase()}`).join(", ")})` : ""}.</p> : null; })()}
     </Panel>
   );
 }

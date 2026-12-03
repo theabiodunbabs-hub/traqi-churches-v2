@@ -26,8 +26,9 @@ export const ROUTES: { n: 1 | 2 | 3; title: string; body: string }[] = [
 
 export const setupOf = (s: SeedState): FinanceSetup => s.church.profile?.finance ?? { route: 2 };
 export const linesTotal = (lines: FundLine[]) => lines.reduce((t, l) => t + (Number(l.qty) || 0) * (Number(l.unit) || 0), 0);
-export const totalOf = (s: SeedState, f: FundRequest): number =>
-  f.childIds?.length ? s.funds.filter((x) => f.childIds!.includes(x.id)).reduce((t, x) => t + linesTotal(x.lines), 0) + linesTotal(f.lines) : linesTotal(f.lines);
+/** Everything in it: its own lines and every budget combined into it, all the way down (event → departments → workers). */
+export const totalOf = (s: SeedState, f: FundRequest, depth = 0): number =>
+  linesTotal(f.lines) + (f.childIds?.length && depth < 5 ? s.funds.filter((x) => f.childIds!.includes(x.id)).reduce((t, x) => t + totalOf(s, x, depth + 1), 0) : 0);
 export const paidOf = (f: FundRequest) => f.payments.reduce((t, p) => t + p.amount, 0);
 export const spentOf = (f: FundRequest) => (f.report ? linesTotal(f.report.lines) : 0);
 
@@ -62,8 +63,15 @@ export function financeFor(s: SeedState, byId: string): string[] {
 /** Who approves at the pastor's stage: the Lead Pastor on event budgets, the pastorate on the rest. If nobody but the requester is left, the next in line. */
 export function pastorsFor(s: SeedState, f: Pick<FundRequest, "byId" | "eventId">): string[] {
   const not = (l: string[]) => l.filter((x) => x !== f.byId);
-  return [not(f.eventId ? roleHolders(s, "lead") : roleHolders(s, "lead", "pastor")), not(roleHolders(s, "lead", "pastor")), not(roleHolders(s, "admin")), [f.byId]].find((l) => l.length)!;
+  // Round 13: the pastor in charge of finance (with the Lead Pastor) on everything but event budgets
+  const pid = setupOf(s).pastorId;
+  const inCharge = !f.eventId && pid && roleHolders(s, "lead", "pastor").includes(pid) ? [pid, ...roleHolders(s, "lead")] : [];
+  return [not(inCharge), not(f.eventId ? roleHolders(s, "lead") : roleHolders(s, "lead", "pastor")), not(roleHolders(s, "lead", "pastor")), not(roleHolders(s, "admin")), [f.byId]].find((l) => l.length)!;
 }
+/** Round 13: above the church's limit, the Lead Pastor approves too (after the pastor in charge). */
+export const needsLead = (s: SeedState, f: FundRequest) => !f.eventId && !!setupOf(s).leadLimit && totalOf(s, f) > setupOf(s).leadLimit!;
+/** Worker budgets (raised by someone who isn't the head) go back to the head, not the worker. */
+export const backToHead = (s: SeedState, f: FundRequest) => !!f.groupId && !isHeadOf(s, f.groupId, f.byId) && f.combinedBy !== "committee";
 
 /** Who can see a request. */
 export function seesFund(s: SeedState, a: Access, f: FundRequest) {
@@ -81,7 +89,8 @@ export function reviewsForEvent(s: SeedState, a: Pick<Access, "personId">, f: Fu
 const movesCommittee = (s: SeedState, a: Pick<Access, "personId">, f: FundRequest) => a.personId !== f.byId
   && (committeeFor(s, f.eventId, f.byId).includes(a.personId) || (f.delegatedToId === a.personId && !committeeHasReviewer(s, f.eventId, f.byId)));
 
-export type FundAction = "forward" | "approve" | "return" | "decline" | "pay" | "acceptReport" | "returnReport" | "committeeApprove" | "committeeReturn" | "headFinance" | "headCommittee" | "delegate";
+export type FundAction = "forward" | "approve" | "return" | "decline" | "pay" | "acceptReport" | "returnReport" | "committeeApprove" | "committeeReturn" | "headFinance" | "headCommittee" | "delegate"
+  | "committeeOk" | "committeeDecline" | "pastorOk" | "headEdit";
 /** What this person can do to a request right now. */
 export function actionsFor(s: SeedState, a: Access, f: FundRequest): FundAction[] {
   const set = setupOf(s); const out: FundAction[] = [];
@@ -90,11 +99,13 @@ export function actionsFor(s: SeedState, a: Access, f: FundRequest): FundAction[
   // Event budgets: the committee leadership reviews first, and again when finance or the Lead Pastor sends one back
   if (f.stage === "department" && actsAsHead(s, a.personId, f.groupId, f.byId, f.delegatedToId)) {
     if (!f.eventId) out.push("headFinance");
-    out.push("headCommittee", "return", "decline");
+    out.push("headCommittee", "headEdit", "return", "decline");
     if (standsIn(s, a.personId, f.groupId, f.byId)) out.push("delegate");
   }
   if (f.stage === "committee" && movesCommittee(s, a, f)) {
-    out.push("committeeApprove", "committeeReturn");
+    // Round 13: a department's budget is approved into the event budget (then compiled), sent back to its head, or rejected
+    if (!f.combinedBy || f.combinedBy === "head") { if (!f.committeeOk) out.push("committeeOk"); }
+    out.push("committeeApprove", "committeeReturn", "committeeDecline");
     if (!committeeHasReviewer(s, f.eventId, f.byId) && committeeFor(s, f.eventId, f.byId).includes(a.personId)) out.push("delegate");
   }
   if (f.stage === "finance" && financeFor(s, f.byId).includes(a.personId)) {
@@ -104,7 +115,12 @@ export function actionsFor(s: SeedState, a: Access, f: FundRequest): FundAction[
     out.push("return");
   }
   // The Lead Pastor gives the final approval on event budgets; the pastorate on everything else
-  if (f.stage === "pastor" && pastorsFor(s, f).includes(a.personId)) out.push("approve", "return", "decline");
+  if (f.stage === "pastor" && pastorsFor(s, f).includes(a.personId)) {
+    // Round 13: above the limit, the pastor in charge says yes first and the Lead Pastor gives the final approval
+    if (needsLead(s, f) && !a.isLead) { if (!f.pastorOk) out.push("pastorOk"); }
+    else out.push("approve");
+    out.push("return", "decline");
+  }
   if ((f.stage === "approved" || (f.stage === "paid" && paidOf(f) < total)) && pays(a)) out.push("pay");
   if (f.stage === "paid" && f.report && !f.report.reviewedAt && isFinance(a)) out.push("acceptReport", "returnReport");
   return out;
@@ -115,6 +131,7 @@ export const STAGE_LABEL: Record<FundStage, string> = {
   returned: "Sent back", declined: "Declined", paid: "Paid", closed: "Closed",
 };
 export function stageLabel(s: SeedState, f: FundRequest) {
+  if (f.stage === "pastor" && f.pastorOk) return "With the Lead Pastor";
   if (f.stage === "paid") return paidOf(f) < totalOf(s, f) ? "Part paid" : f.report ? (f.report.reviewedAt ? "Closed" : "Report sent") : "Paid, report due";
   if (f.stage === "department" && !hasHead(s, f.groupId, f.byId)) return "With the admin (no head yet)";
   if (f.stage === "committee" && f.returnedTo === "committee") return f.returnedFrom === "pastor" ? "Sent back by the Lead Pastor" : "Sent back by finance";

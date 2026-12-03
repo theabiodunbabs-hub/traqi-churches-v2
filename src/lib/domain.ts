@@ -9,6 +9,8 @@ import type { Attendance, ChurchEvent, ClassSession, Enrolment, Meeting, Person,
 import { addDays, at, lastSunday } from "./seed-more";
 import { daysToBirthday, fullName, hoursSince, todayLagos } from "./format";
 import { actionsFor } from "./funds";
+import { round13Notes } from "./r13";
+import { isHeadOf } from "./heads";
 import { kindOf } from "./journey";
 import { demoFeed } from "./invites";
 import { waitsOn } from "./equipment";
@@ -248,7 +250,7 @@ export type Note = { key: string; title: string; body: string; href: string; ton
 
 /** Everything waiting on this person, worked out from the church's data. */
 export function notificationsFor(state: SeedState, a: Access, me: Person): Note[] {
-  const out: Note[] = [];
+  const out: Note[] = [...round13Notes(state, a, me)];
   const sun = lastSunday();
   if (a.can("followup.assign")) {
     // The follow-up head is told at once; pastors only once nobody has been assigned for 24 hours
@@ -281,8 +283,9 @@ export function notificationsFor(state: SeedState, a: Access, me: Person): Note[
   });
   if (a.isLead) state.counts.filter((c) => c.correction?.status === "pending").forEach((c) => out.push({ key: `fc-${c.id}`, title: "A count correction needs your approval", body: c.correction!.reason, href: "/finance", tone: "glow", at: c.correction!.at }));
   // Fund requests waiting on me, and my own requests that moved
-  state.funds.filter((f) => !f.parentId && actionsFor(state, a, f).length).forEach((f) => out.push({ key: `fund-${f.id}-${f.stage}-${f.payments.length}-${!!f.report}`, title: f.stage === "paid" && f.report ? "A spending report needs checking" : f.stage === "approved" || f.stage === "paid" ? "A fund request is ready to pay" : "A fund request needs you", body: f.title, href: `/funds?id=${f.id}`, tone: "glow", at: f.history.at(-1)?.at ?? f.at }));
-  state.funds.filter((f) => f.byId === me.id && (f.stage === "returned" || f.stage === "declined" || (f.stage === "paid" && !f.report && !f.refund))).forEach((f) => out.push({ key: `myfund-${f.id}-${f.stage}`, title: f.stage === "returned" ? "Your fund request was sent back" : f.stage === "declined" ? "Your fund request was declined" : "Send your spending report", body: f.title, href: `/funds?id=${f.id}`, tone: f.stage === "paid" ? "glow" : "alert", at: f.history.at(-1)?.at ?? f.at }));
+  state.funds.filter((f) => !f.parentId && actionsFor(state, a, f).length).forEach((f) => out.push({ key: `fund-${f.id}-${f.stage}-${f.payments.length}-${!!f.report}`, title: f.stage === "paid" && f.report ? "A spending report needs checking" : f.stage === "approved" || f.stage === "paid" ? f.priority === "urgent" ? "An urgent budget needs you" : "A budget is ready to pay" : f.priority === "urgent" ? "An urgent budget needs you" : "A budget needs you", body: f.title, href: `/budgets?id=${f.id}`, tone: "glow", at: f.history.at(-1)?.at ?? f.at }));
+  // Workers only hear about their budget up to the head (round 13 notes cover them)
+  state.funds.filter((f) => f.byId === me.id && !f.parentId && !(f.groupId && !isHeadOf(state, f.groupId, me.id)) && (f.stage === "returned" || f.stage === "declined" || (f.stage === "paid" && !f.report && !f.refund))).forEach((f) => out.push({ key: `myfund-${f.id}-${f.stage}`, title: f.stage === "returned" ? "Your budget was sent back" : f.stage === "declined" ? "Your budget was declined" : "Send your spending report", body: f.title, href: `/budgets?id=${f.id}`, tone: f.stage === "paid" ? "glow" : "alert", at: f.history.at(-1)?.at ?? f.at }));
   // Counselling: new requests for the pastor and his helpers; bookings for the member; referrals for whoever receives them
   const cs = state.church.profile?.counselling;
   const helpsPastor = !!cs?.delegates.some((d) => d.personId === me.id && d.perms.includes("manage"));

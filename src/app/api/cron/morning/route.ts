@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { admin, appUrl, cronAllowed, send } from "@/lib/email/server";
 import { clearEventMedia } from "@/lib/cron/media";
-import { dailyEmail, eventReminderEmail, lagosNow, mondayEmail, type EmailSummary } from "@/lib/email/templates";
+import { briefEmail, dailyEmail, eventReminderEmail, lagosNow, mondayEmail, type BriefData, type EmailSummary } from "@/lib/email/templates";
 
 export const dynamic = "force-dynamic";
 
@@ -20,9 +20,14 @@ export async function GET(req: Request) {
     ]);
     if (!s) continue;
     const summary = s as EmailSummary;
-    for (const r of (who ?? []) as { email: string; firstName: string; kinds: string[] }[]) {
+    for (const r of (who ?? []) as { email: string; firstName: string; personId: string; kinds: string[] }[]) {
       if (r.kinds.includes("daily")) count(await send(db, c.id, "daily", r.email, dailyEmail(summary, base, r.firstName)));
       if (now.weekday === "Mon" && r.kinds.includes("monday")) count(await send(db, c.id, "monday", r.email, mondayEmail(summary, base, r.firstName)));
+      // Round 13: the weekly pastor's brief, to every pastor
+      if (now.weekday === "Mon" && r.kinds.includes("brief")) {
+        const { data: b } = await db.rpc("email_brief", { c: c.id, pastor: r.personId });
+        if (b) count(await send(db, c.id, "brief", r.email, briefEmail(summary, b as BriefData, base, r.firstName)));
+      }
     }
     for (const x of (rem ?? []) as { event: Parameters<typeof eventReminderEmail>[2]; to: string; name: string; ticket: string }[]) {
       count(await send(db, c.id, "event_reminder", x.to, eventReminderEmail(summary.church, base, x.event, x.name, x.ticket)));

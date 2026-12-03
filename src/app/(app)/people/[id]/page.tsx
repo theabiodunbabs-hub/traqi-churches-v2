@@ -1,5 +1,7 @@
 "use client";
 
+import { ChildPanel, FamilyPanel } from "@/components/family";
+
 import { copyText } from "@/lib/share";
 
 import { AboutYou, BORN_AGAIN, MARITAL, aboutAnswers, aboutOf } from "@/components/about-you";
@@ -138,15 +140,8 @@ export default function Profile() {
           {(access.isPastoral || access.can("roles.manage")) && !p.isChild && <CanDo personId={p.id} />}
           {!p.isChild && <Sundays personId={p.id} />}
           <ClassesPanel personId={p.id} />
-          {(household.length > 0 || hh) && (
-            <Panel title={hh?.name ?? "Household"}>
-              <ul className="space-y-3">
-                {household.map((h) => (
-                  <li key={h.id}><Link href={`/people/${h.id}`} className="flex items-center gap-3 hover:text-brand"><Avatar person={h} size={34} /><span className="font-medium">{fullName(h)}</span>{h.isChild && <span className="text-xs text-muted">Child{hasBirthYear(h.birthday) ? `, born ${h.birthday!.slice(0, 4)}` : ""}</span>}</Link></li>
-                ))}
-              </ul>
-            </Panel>
-          )}
+          {p.isChild && <ChildPanel child={p} />}
+          <FamilyPanel person={p} />
         </div>
 
         <div className="space-y-6">

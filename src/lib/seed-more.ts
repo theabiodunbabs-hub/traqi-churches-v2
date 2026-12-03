@@ -4,7 +4,7 @@
  */
 import { defaultJourney } from "./journey";
 import { DEFAULT_TEMPLATES } from "./templates";
-import type {
+import type { BudgetTask, EquipmentIssue, StockTake, EquipmentLoan, Testimony, Relationship, ChildSafety, ChildCustody, ChildCheckin,
   Announcement, Attendance, Away, ChurchEvent, ChurchProfile, ClassSession, Enrolment, FollowCase, Group, Headcount, Invite, Lodgement,
   Meeting, MessageTemplate, Person, Programme, Registration, ServiceCount, Transfer, EventChallenge, Equipment, WelfareRequest, Wish, AppFeedback, PrayerRequest, DownloadLog, Outreach, OutreachContact, Challenge, ChurchInvite, FundRequest, CounselRequest, EventNote, Rsvp } from "./types";
 import type { InviteFaces, InviteFeed } from "./invites";
@@ -540,6 +540,8 @@ export function buildMore({ people, groups, P, cases, dayISO, stampISO }: Input)
       meetings, headcounts, attendance: [...attendance, ...classAttendance], away, welfare, programmes, sessions, enrolments, events, registrations,
       counts, lodgements, transfers, templates, announcements, wishes, invites, appFeedback, prayers, downloads, outreaches, outreachContacts, challenges, churchInvites, funds, counsel,
       eventNotes, rsvps, eventChallenges, equipment, inviteFeed: undefined as InviteFeed | undefined, inviteFaces: {} as InviteFaces,
+      budgetTasks: [] as BudgetTask[], issues: [] as EquipmentIssue[], stockTakes: [] as StockTake[], loans: [] as EquipmentLoan[], testimonies: [] as Testimony[],
+      relationships: [] as Relationship[], childSafety: [] as ChildSafety[], childCustody: [] as ChildCustody[], childCheckins: [] as ChildCheckin[],
     },
   };
 }
@@ -560,6 +562,8 @@ export const emptyCollections = () => ({
   announcements: [] as Announcement[], wishes: [] as Wish[], invites: [] as Invite[], appFeedback: [] as AppFeedback[],
   prayers: [] as PrayerRequest[], downloads: [] as DownloadLog[], outreaches: [] as Outreach[], outreachContacts: [] as OutreachContact[], challenges: [] as Challenge[], funds: [] as FundRequest[], counsel: [] as CounselRequest[], churchInvites: [] as ChurchInvite[],
   eventNotes: [] as EventNote[], rsvps: [] as Rsvp[], eventChallenges: [] as EventChallenge[], equipment: [] as Equipment[],
+  budgetTasks: [] as BudgetTask[], issues: [] as EquipmentIssue[], stockTakes: [] as StockTake[], loans: [] as EquipmentLoan[], testimonies: [] as Testimony[],
+  relationships: [] as Relationship[], childSafety: [] as ChildSafety[], childCustody: [] as ChildCustody[], childCheckins: [] as ChildCheckin[],
   /** Invite questions waiting on the signed-in person and recent credits (live: read from the database, never saved). */
   inviteFeed: undefined as InviteFeed | undefined,
   /** Whose picture is on which event's invite (live: only mine, kept by the database, never saved from here). */

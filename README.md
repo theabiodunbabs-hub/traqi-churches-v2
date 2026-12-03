@@ -38,6 +38,12 @@ This is round 2: everything in v1 (people and follow-up, attendance and check-in
 | Messages | `/messages` | Birthdays and anniversaries with "already sent by", announcements with quiet hours, personal notification settings |
 | Templates | `/settings/templates` | WhatsApp templates by category, versions, defaults, personal favourites; used every time someone taps WhatsApp |
 | Church profile | `/settings/church` | Logo, colour, contacts, pastor's welcome, socials, approval limit, kinds of giving, currencies, public links |
+| Budgets | `/budgets` | Resources › Budgets (was Fund requests; `/funds` still works). Workers see "Raise a budget"; reviewers see "Budgets". Round 13 |
+| Equipment | `/equipment` | Resources › Equipment: condition labels, issues, stock-taking, borrowing. Round 13 |
+| Gate passes | `/gate` | Security (or a chosen team) scans gate passes for external loans |
+| Testimonies | `/testimonies`, `/testify/[church]` | Share (words or a 3-minute voice note), schedule, confirm, A4 PDF, fruit; public form for visitors |
+| Children's check-in | `/children` | Pickup codes, age groups, call a parent to the door |
+| Drifting away | `/drift` | People sliding before they go quiet, with reasons and their carer |
 | Invite | `/invite/[token]` | Links whatever account someone signs in with to their person |
 | Owner view | `/owner` | Churches, usage, growth, at-risk churches, feedback. Totals only |
 | Welcome form (public) | `/welcome` | First-timers fill in their own details, with consent; auto-assigned to the lightest follow-up load |
@@ -80,7 +86,7 @@ No environment variables are needed while it runs on demo data. For live mode an
 
 ## Tests
 
-`npm test` runs 119 tests: permissions (care notes, welfare, branch pastors, assistants, approvals and end dates), the journey and probation, auto-assignment, Ask Traqi's spelling tolerance, downloads (never care, welfare or prayer; hidden phone numbers; no spreadsheet formulas), events, emails and Lagos-time scheduling, theme contrast, and saving (every saved field is a real database column).
+`npm test` runs 289 tests (including the real database rules in an in-memory Postgres): permissions (care notes, welfare, branch pastors, assistants, approvals and end dates), the journey and probation, auto-assignment, Ask Traqi's spelling tolerance, downloads (never care, welfare or prayer; hidden phone numbers; no spreadsheet formulas), events, emails and Lagos-time scheduling, theme contrast, and saving (every saved field is a real database column).
 
 Not done yet, on purpose: branch pastors are limited to their branch inside the app; the database itself still lets any church staff member read across branches. Tighten that before a church with branches goes live.
 

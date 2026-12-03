@@ -15,6 +15,7 @@ import { MyEvents } from "@/components/my-events";
 import { NewRoleCard, YourRolesCard } from "@/components/role-cards";
 import { TodayService } from "@/components/rollcall";
 import { FamilyLifeCard } from "@/components/family-life";
+import { HomeExtras } from "@/components/home-extras";
 import { LastMessageCard } from "@/components/messages-help";
 import { daysToBirthday, fullName, greeting, hoursSince, shortDate, todayLong } from "@/lib/format";
 import type { Person } from "@/lib/types";
@@ -145,7 +146,7 @@ export default function Today() {
       <EventDuties className="mt-5" />
       <MyEvents className="mt-5" />
 
-      <div className="mt-6 space-y-4 empty:hidden"><NewRoleCard /><TodayService /><YourRolesCard />{access.leadsFamilyLife && <FamilyLifeCard />}<LastMessageCard /></div>
+      <div className="mt-6 space-y-4 empty:hidden"><HomeExtras /><NewRoleCard /><TodayService /><YourRolesCard />{access.leadsFamilyLife && <FamilyLifeCard />}<LastMessageCard /></div>
 
       {/* At most three things to do */}
       <section className="mt-8">
