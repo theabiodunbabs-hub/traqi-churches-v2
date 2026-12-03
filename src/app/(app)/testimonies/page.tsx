@@ -2,12 +2,13 @@
 
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { FileDown, Plus, Sparkle } from "lucide-react";
+import { FileDown, Link2, Plus, Sparkle } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { Badge, Button, Empty, PageHeader, Panel, Stat, Tabs, cx, toast } from "@/components/ui";
 import { TestimonyDetail, TestimonyForm, testimoniesPdf } from "@/components/testimony";
+import { TestimonyLinkSheet } from "@/components/testimony-link";
 import { ago, fullName, shortDate } from "@/lib/format";
-import { SHARE, STATUS, collate, fruit, handlesTestimonies, thisMonth, wordFruit } from "@/lib/testimonies";
+import { SHARE, STATUS, collate, fruit, handlesTestimonies, makesTestimonyLinks, thisMonth, wordFruit } from "@/lib/testimonies";
 import type { Testimony } from "@/lib/types";
 
 export default function TestimoniesPage() { return <Suspense><Testimonies /></Suspense>; }
@@ -21,6 +22,7 @@ function Testimonies() {
   const [open, setOpen] = useState<string | null>(q.get("id"));
   const [tab, setTab] = useState<Tab>("new");
   const [picked, setPicked] = useState<string[]>([]);
+  const [linking, setLinking] = useState(q.has("link"));
   if (!access || !me) return null;
   const staff = handlesTestimonies(access);
   const mine = state.testimonies.filter((t) => t.personId === me.id || t.byId === me.id).sort((a, b) => b.at.localeCompare(a.at));
@@ -35,7 +37,7 @@ function Testimonies() {
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader title="Testimonies" sub={staff ? "Read, schedule and celebrate what God is doing." : "What has God done? Share it with the pastors."}
-        actions={<Button variant="primary" onClick={() => setSharing(true)}><Plus size={16} /> Share a testimony</Button>} />
+        actions={<>{makesTestimonyLinks(state, access) && <Button onClick={() => setLinking(true)}><Link2 size={16} /> Get a link</Button>}<Button variant="primary" onClick={() => setSharing(true)}><Plus size={16} /> Share a testimony</Button></>} />
       {staff && <div className="mb-4"><Tabs value={tab} onChange={setTab} items={[
         { key: "new", label: "New", count: state.testimonies.filter((t) => !t.slot && t.status === "new").length }, { key: "scheduled", label: "Scheduled", count: state.testimonies.filter((t) => t.status === "scheduled").length },
         { key: "shared", label: "Shared" }, { key: "all", label: "All" }, { key: "fruit", label: "Fruit" }, { key: "mine", label: "Mine" }]} /></div>}
@@ -61,6 +63,7 @@ function Testimonies() {
           <ul className="space-y-2.5">{list.map((t) => <Row key={t.id} t={t} staff={staff} on={picked.includes(t.id)} onPick={() => setPicked(picked.includes(t.id) ? picked.filter((x) => x !== t.id) : [...picked, t.id])} onOpen={() => setOpen(t.id)} />)}</ul>
         </>
       )}
+      {linking && <TestimonyLinkSheet onClose={() => setLinking(false)} />}
       {sharing && <TestimonyForm onClose={() => setSharing(false)} />}
       {open && <TestimonyDetail id={open} onClose={() => setOpen(null)} />}
     </div>

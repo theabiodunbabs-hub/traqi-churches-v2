@@ -5,7 +5,7 @@ import { ageGroups } from "@/lib/family";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, BellRing, Check, CheckCircle2, Copy, CopyPlus, Download, Eye, Handshake, Image as ImageIcon, MessageSquareText, MonitorUp, ScanLine, Send, Trophy, UserPlus, Users, X } from "lucide-react";
+import { ArrowLeft, BellRing, Check, CheckCircle2, Copy, CopyPlus, Download, Eye, Handshake, Image as ImageIcon, MessageSquareText, MonitorUp, ScanLine, Send, Sparkle, Trophy, UserPlus, Users, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { CommitteePanel } from "@/components/committee";
 import { EventBriefing } from "@/components/event-briefing";
@@ -28,6 +28,8 @@ import { DownloadButton } from "@/components/download";
 import { useDemoRegister } from "@/components/event-page";
 import { STATE_BADGE, canCreateEvents, eventCounts, eventState } from "@/lib/domain";
 import { registrationsSheet } from "@/lib/exports";
+import { TestimonyLinkCard } from "@/components/testimony-link";
+import { makesLinkFor } from "@/lib/testimonies";
 import { daysOf, duplicateEvent, happeningNow, themeOf } from "@/lib/events";
 import { shareImage } from "@/lib/share-image";
 import { saveBlob } from "@/lib/download";
@@ -360,7 +362,7 @@ function ToFollowUp({ e, regs, onClose }: { e: ChurchEvent; regs: Registration[]
 }
 
 function Share({ e }: { e: ChurchEvent }) {
-  const { state, put } = useStore();
+  const { state, put, access } = useStore();
   const [wide, setWide] = useState(false);
   const [look, setLook] = useState<EventLook>(e.landscapeLook ?? lookOf(e));
   const [thumb, setThumb] = useState("");
@@ -415,6 +417,12 @@ function Share({ e }: { e: ChurchEvent }) {
         </Panel>
         <div className="card flex flex-col items-center p-6 text-center"><div className="rounded-3xl bg-surface p-3 shadow-lg ring-1 ring-line"><QR value={url} size={200} /></div><Button className="mt-4" onClick={() => window.print()}>Print the QR code</Button></div>
       </div>
+      {access && makesLinkFor(access, e) && (
+        <Panel title={<span className="flex items-center gap-2"><Sparkle size={17} className="text-brand" /> Testimony link</span>}>
+          <p className="mb-3 text-[13.5px] text-ink-soft">Send this during or after the programme. Every testimony that comes through it is counted as fruit of {e.title}.</p>
+          <TestimonyLinkCard event={e} />
+        </Panel>
+      )}
       {e.reminders?.whatsapp && (
         <Panel title={<span className="flex items-center gap-2"><BellRing size={17} className="text-brand" /> WhatsApp reminder</span>} action={<span className="text-xs text-muted">{c.confirmed.length} people</span>}>
           <p className="text-[13.5px] text-ink-soft">Ready to send {(e.reminders.daysBefore ?? [1]).map((n) => (n === 1 ? "the day before" : `${n} days before`)).join(" and ")}. Copy it to your broadcast list, or send one by one.</p>

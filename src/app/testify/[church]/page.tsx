@@ -1,20 +1,45 @@
 "use client";
 
-import { use, useState } from "react";
+import { Suspense, use, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Send, Sparkle } from "lucide-react";
 import { PublicFrame } from "@/components/public";
 import { Button, Field, cx, inputCls } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import { LIVE } from "@/lib/supabase";
-import { testimonyPublicLive } from "@/lib/live";
+import { eventPage, testimonyPublicLive } from "@/lib/live";
 import { DEFAULT_LABELS, SHARE } from "@/lib/testimonies";
-import type { Testimony } from "@/lib/types";
+import type { Testimony, TestimonyTrigger } from "@/lib/types";
 
 /** Round 13: visitors share a testimony on a public page. They're added as first-timers, then invited to fill the membership form. */
-export default function Testify({ params }: { params: Promise<{ church: string }> }) {
+export default function TestifyPage({ params }: { params: Promise<{ church: string }> }) {
   const { church } = use(params);
+  return <Suspense><Testify church={church} /></Suspense>;
+}
+
+/** A programme's testimony link (?p=its-slug) marks each testimony as fruit of that programme. */
+function useProgramme(church: string) {
+  const slug = useSearchParams().get("p")?.toLowerCase() ?? "";
+  const { state } = useStore();
+  const [live, setLive] = useState<{ id: string; title: string } | null>(null);
+  useEffect(() => {
+    if (!LIVE || !slug) return;
+    let off = false;
+    eventPage(church, slug).then((x) => { if (!off && x?.event) setLive({ id: x.event.id, title: x.event.title }); }).catch(() => {});
+    return () => { off = true; };
+  }, [church, slug]);
+  if (!slug) return null;
+  if (LIVE) return live;
+  const e = state.events.find((x) => x.slug === slug && x.status === "published");
+  return e ? { id: e.id, title: e.title } : null;
+}
+
+function Testify({ church }: { church: string }) {
   const { state, addFirstTimer, findByPhone, put, newId } = useStore();
+  const prog = useProgramme(church);
+  const [fromProg, setFromProg] = useState(true);
+  const triggers: TestimonyTrigger[] = prog && fromProg ? [{ kind: "programme", eventId: prog.id }] : [];
   const [f, setF] = useState({ firstName: "", lastName: "", gender: "" as "" | "M" | "F", phone: "", summary: "", details: "", labels: [] as string[], share: "" as Testimony["share"] | "", publicOk: false, consent: false });
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -30,12 +55,12 @@ export default function Testify({ params }: { params: Promise<{ church: string }
     if (!f.consent) return setErr("Please agree to the church keeping your details.");
     setBusy(true); setErr("");
     try {
-      if (LIVE) await testimonyPublicLive(church, { ...f, triggers: [] });
+      if (LIVE) await testimonyPublicLive(church, { ...f, triggers });
       else {
         // Demo: add them as a first-timer, then the testimony
         const pid = findByPhone(f.phone)?.id ?? addFirstTimer({ firstName: f.firstName.trim(), lastName: f.lastName.trim(), gender: f.gender as "M" | "F", phone: f.phone.trim(), heardFrom: "Testimony" });
         const at = new Date().toISOString();
-        put("testimonies", { id: newId("tv"), personId: pid, byId: pid, at, summary: f.summary.trim(), labels: f.labels, details: f.details.trim(), triggers: [], share: f.share as Testimony["share"], publicOk: f.publicOk, status: "new", visitor: true, history: [{ at, byId: pid, action: "Shared on the public form" }] });
+        put("testimonies", { id: newId("tv"), personId: pid, byId: pid, at, summary: f.summary.trim(), labels: f.labels, details: f.details.trim(), triggers, share: f.share as Testimony["share"], publicOk: f.publicOk, status: "new", visitor: true, history: [{ at, byId: pid, action: "Shared on the public form" }] });
       }
       setDone(true);
     } catch (e) { setErr(e instanceof Error ? e.message : "That didn't work. Please try again."); }
@@ -59,6 +84,12 @@ export default function Testify({ params }: { params: Promise<{ church: string }
         ) : (
           <div className="space-y-4">
             <h1 className="font-display text-[24px] font-semibold">Share a testimony</h1>
+            {prog && (
+              <label className="flex items-start gap-2 rounded-2xl bg-brand-soft p-3 text-[14px]">
+                <input type="checkbox" checked={fromProg} onChange={(e) => setFromProg(e.target.checked)} className="mt-0.5 size-4" />
+                <span>This happened through <b>{prog.title}</b></span>
+              </label>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <input className={inputCls} value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} placeholder="First name" autoComplete="given-name" />
               <input className={inputCls} value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} placeholder="Last name" autoComplete="family-name" />

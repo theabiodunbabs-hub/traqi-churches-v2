@@ -6,7 +6,7 @@ import type { SeedState } from "./seed";
 import type { Access } from "./access";
 import type { ChurchEvent, Person, Testimony } from "./types";
 import { daysOf } from "./events";
-import { officialLink } from "./invite-link";
+import { SITE, officialLink } from "./invite-link";
 import { fullName, shortDate } from "./format";
 
 const DAY = 864e5;
@@ -138,4 +138,24 @@ export function testimonyNotes(s: SeedState, a: Pick<Access, "personId" | "isPas
     if (fresh.length) out.push({ key: `tn-${fresh.length}`, title: `${fresh.length} new testimon${fresh.length === 1 ? "y" : "ies"}`, body: "Read them and choose when they're shared.", href: "/testimonies", tone: "good", at: fresh[0].at });
   }
   return out;
+}
+
+// ---------------- Testimony links ----------------
+/**
+ * The public testimony link. With a programme, testimonies that come through it are marked as fruit of that programme.
+ * The pastorate and the admin make any link; a programme's committee head and assistant make their programme's link.
+ */
+export const testimonyLink = (church: string, programme?: string, site = SITE) => `${site}/testify/${church.toLowerCase()}${programme ? `?p=${encodeURIComponent(programme.toLowerCase())}` : ""}`;
+export const leadsCommittee = (e: ChurchEvent, personId: string) => !!e.committee && (e.committee.headId === personId || e.committee.assistantId === personId);
+/** Programmes this person may make a testimony link for: published ones, newest first. */
+export function linkProgrammes(s: SeedState, a: Pick<Access, "isPastoral" | "isAdmin" | "personId">) {
+  return s.events.filter((e) => e.status === "published" && (handlesTestimonies(a) || leadsCommittee(e, a.personId))).sort((x, y) => y.start.localeCompare(x.start));
+}
+export const makesTestimonyLinks = (s: SeedState, a: Pick<Access, "isPastoral" | "isAdmin" | "personId">) => handlesTestimonies(a) || linkProgrammes(s, a).length > 0;
+export const makesLinkFor = (a: Pick<Access, "isPastoral" | "isAdmin" | "personId">, e: ChurchEvent) => e.status === "published" && (handlesTestimonies(a) || leadsCommittee(e, a.personId));
+/** The WhatsApp message that goes with the link. */
+export function testimonyLinkMessage(church: string, url: string, e?: Pick<ChurchEvent, "title">) {
+  return e
+    ? `*${e.title}* 🙌\nWhat did God do for you during the programme? Share your testimony with the pastors of ${church}. It takes two minutes:\n${url}`
+    : `*Share your testimony* 🙌\nHas God done something for you? Tell the pastors of ${church}. It takes two minutes:\n${url}`;
 }
