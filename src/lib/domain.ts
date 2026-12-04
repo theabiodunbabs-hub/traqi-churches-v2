@@ -13,6 +13,7 @@ import { round13Notes } from "./r13";
 import { isHeadOf } from "./heads";
 import { kindOf } from "./journey";
 import { demoFeed } from "./invites";
+import { connectName, demoSuggestions, leadsCircle, managesCircle, recommendConnect, runsConnect } from "./directory";
 import { waitsOn } from "./equipment";
 import { hasUploads, mediaRemovedOn } from "./event-page";
 import { DUTY_LABEL, myEventDuties, nextDate, rsvpId } from "./event-mgmt";
@@ -343,6 +344,26 @@ export function notificationsFor(state: SeedState, a: Access, me: Person): Note[
   state.equipment.filter((x) => waitsOn(state, a, x)).forEach((x) => out.push({ key: `eq-${x.id}-${x.status}-${x.pending?.at ?? ""}`, title: x.pending ? "A change to an item needs you to confirm it" : "A new item needs your approval",
     body: `${x.name} · ${state.groups.find((g) => g.id === x.groupId)?.name ?? ""}`, href: `/equipment?id=${x.id}`, tone: "glow", at: x.pending?.at ?? x.at }));
   state.equipment.filter((x) => x.byId === me.id && (x.status === "returned" || x.status === "rejected")).forEach((x) => out.push({ key: `myeq-${x.id}-${x.status}`, title: x.status === "returned" ? "Your item was sent back" : "Your item wasn't approved", body: x.name, href: `/equipment?id=${x.id}`, tone: "alert", at: x.history.at(-1)?.at ?? x.at }));
+  // Connect: "Based on your address, join Ogba Connect"; the admin and the lead are told too; leads see requests with the reason
+  const cword = connectName(state.church.profile);
+  const connects = state.circles.filter((c) => c.kind === "connect");
+  const inConnect = state.circleMembers.some((m) => m.personId === me.id && connects.some((c) => c.id === m.circleId));
+  if (connects.length && !inConnect && me.location && !me.isChild) {
+    const rec = recommendConnect(connects, me.location);
+    if (rec) out.push({ key: `cn-rec-${rec.id}`, title: `Based on your address, join ${rec.name}`, body: "A small group near you. Tap to ask to join.", href: "/people?tab=connect", tone: "brand", at: me.confirmedAt ?? `${me.firstVisit}T09:00:00Z` });
+  }
+  const runsC = runsConnect(a);
+  const leadsC = connects.filter((c) => leadsCircle(state, me.id, c.id));
+  if (runsC || leadsC.length) {
+    const sugg = state.connectSuggestions ?? demoSuggestions(state, me.id, runsC);
+    const mine = runsC ? sugg : sugg.filter((x) => leadsC.some((c) => recommendConnect([c], x.area)));
+    if (mine.length) out.push({ key: `cn-sugg-${mine.length}`, title: runsC ? `${mine.length} ${mine.length === 1 ? "person needs" : "people need"} a ${cword} group` : `${mine.length} ${mine.length === 1 ? "person lives" : "people live"} near your ${cword} group`,
+      body: mine.slice(0, 3).map((x) => `${x.name} (${x.area})`).join(", "), href: "/people?tab=connect", tone: "glow", at: mine[0].at ?? new Date().toISOString() });
+    state.circleMembers.filter((m) => m.status === "pending" && state.circles.some((c) => c.id === m.circleId && managesCircle(state, a, c)) && m.personId !== me.id).forEach((m) => {
+      const p = state.people.find((x) => x.id === m.personId);
+      out.push({ key: `cn-req-${m.id}`, title: `${p?.firstName ?? "Someone"} asked to join ${state.circles.find((c) => c.id === m.circleId)?.name ?? "your group"}`, body: m.reason ? `“${m.reason}”` : "Accept or decline.", href: "/people?tab=connect", tone: "glow", at: m.at });
+    });
+  }
   // Invites: a close match asks Yes or No; an exact name is credited at once, with a notice
   const feed = state.inviteFeed ?? demoFeed(state, me.id);
   feed.asks.forEach((x) => out.push({ key: `ask-${x.regId}`, title: `You invited ${x.name} for ${x.event}. Yes or No?`, body: "Tap to answer on Home.", href: "/today#invites", tone: "glow", at: x.at }));

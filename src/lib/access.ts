@@ -64,6 +64,8 @@ export const READY_ROLES: { name: string; description: string; permissions: Perm
   { name: "Children's church lead", description: "Runs children's church: check-in, roll call and parents' contacts.", permissions: ["people.view", "people.contacts", "attendance.record"], level: 4 },
   { name: "Cell leader", description: "Leads a home cell: their members and messages.", permissions: ["people.view", "people.contacts", "attendance.record", "messages.bulk"], level: 5 },
   { name: "Secretary", description: "Keeps records, the activity log and downloads.", permissions: ["people.view", "people.edit", "activity.view", "sheets.connect"], level: 3 },
+  { name: "Connect Lead", description: "Leads a Connect group (cell or cluster): accepts new people, keeps in touch and shares the group's WhatsApp link.", permissions: [], level: 5 },
+  { name: "Niche Lead", description: "Runs the Professional Niche groups: sets up fields and roles, and welcomes people into them.", permissions: [], level: 5 },
   { name: "Events coordinator", description: "Plans and publishes events and their registrations.", permissions: ["events.manage", "messages.bulk", "people.view"], level: 4 },
 ];
 

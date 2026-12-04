@@ -15,8 +15,106 @@ import { canDownloadAll, peopleSheet } from "@/lib/exports";
 import { QR } from "@/components/public";
 import { STAGES_NOW, digits, fullName, shortDate, stageInfo } from "@/lib/format";
 import type { Person, Stage } from "@/lib/types";
+import { Tabs } from "@/components/ui";
+import { useWords } from "@/components/theme";
+import { ConnectTab, NicheTab } from "@/components/circles";
+import { DirectoryList, DirectorySearch, MyDirectoryCard, useDirectory } from "@/components/directory-list";
+import { connectName, defaultTab, nicheName, nicheOn, searchTextOf, viewerOf } from "@/lib/directory";
+import { telLink, waLink } from "@/lib/format";
 
-export default function People() {
+type Tab = "people" | "connect" | "dept" | "niche";
+
+/**
+ * People (round 14): one page, four tabs. Everyone opens on the tab most useful to them: a pastor on People,
+ * a worker on their department, a member on Connect. Highest roles are listed first.
+ */
+export default function PeoplePage() {
+  const { access, state, me } = useStore();
+  const w = useWords();
+  const [tab, setTab] = useState<Tab | null>(null);
+  useEffect(() => {
+    const t = new URLSearchParams(location.search).get("tab") as Tab | null;
+    if (t && ["people", "connect", "dept", "niche"].includes(t)) setTab(t);
+  }, []);
+  // The sidebar's Connect and Niche links change the address without reloading
+  useEffect(() => {
+    // (the shell only redraws when the address really changed, so this is cheap)
+    const read = () => { const t = new URLSearchParams(location.search).get("tab") as Tab | null; if (t) { setTab(t); window.dispatchEvent(new Event("traqi:url")); } };
+    window.addEventListener("popstate", read);
+    const i = setInterval(read, 400);
+    return () => { window.removeEventListener("popstate", read); clearInterval(i); };
+  }, []);
+  if (!access || !me) return null;
+  const everyone = viewerOf(state, access).everyone;
+  const cur: Tab = tab ?? defaultTab(state, access);
+  const pick = (t: Tab) => { setTab(t); history.replaceState(null, "", `/people?tab=${t}`); window.dispatchEvent(new Event("traqi:url")); };
+  const items = [
+    { key: "people" as Tab, label: "People" },
+    { key: "connect" as Tab, label: connectName(state.church.profile) },
+    { key: "dept" as Tab, label: `Your ${w.department}` },
+    ...(nicheOn(state.church.profile) || access.isPastoral || access.isAdmin ? [{ key: "niche" as Tab, label: nicheName(state.church.profile) }] : []),
+  ];
+  return (
+    <div>
+      <Tabs className="mb-5" value={cur} onChange={pick} items={items} />
+      <div key={cur} className="rise">
+        {cur === "people" && (everyone ? <Everyone /> : <MemberPeople />)}
+        {cur === "connect" && <ConnectTab />}
+        {cur === "dept" && <DeptTab />}
+        {cur === "niche" && <NicheTab />}
+      </div>
+    </div>
+  );
+}
+
+/** Members and workers: find anyone, the key people, the church's line, and how others find you. */
+function MemberPeople() {
+  const { state } = useStore();
+  const key = useDirectory("key");
+  const line = state.church.profile?.phone;
+  return (
+    <div className="space-y-5">
+      <PageHeader title="People" sub={`Find people at ${state.church.name} by name, title, department, group, profession or skill.`} />
+      <DirectorySearch />
+      {line && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line">
+          <span className="min-w-0 flex-1"><b className="block">The church&apos;s line</b><span className="text-[14px] text-ink-soft">{line}</span></span>
+          <a href={telLink(line)} className="rounded-xl bg-page px-3.5 py-2 text-[14px] font-semibold ring-1 ring-line">Call</a>
+          <a href={waLink(line, "Hello, ")} target="_blank" rel="noreferrer" className="rounded-xl bg-[#25d366] px-3.5 py-2 text-[14px] font-semibold text-white">WhatsApp</a>
+        </div>
+      )}
+      <section><h2 className="mb-2 font-display text-[17px] font-semibold">Pastors and key people</h2><DirectoryList {...key} empty="Nobody listed yet." /></section>
+      <MyDirectoryCard />
+    </div>
+  );
+}
+
+/** Your department, and for heads and leads: Leaders, then the Entire Church, with numbers. */
+function DeptTab() {
+  const { state, access } = useStore();
+  const w = useWords();
+  const [scope, setScope] = useState<"dept" | "leaders" | "church">("dept");
+  const r = useDirectory(scope);
+  if (!access) return null;
+  const heads = viewerOf(state, access).heads;
+  return (
+    <div className="space-y-4">
+      {heads && (
+        <div className="grid grid-cols-3 gap-1 rounded-2xl bg-page p-1 ring-1 ring-line" role="tablist" aria-label="Who to show">
+          {([["dept", `Your ${w.department}`], ["leaders", "Leaders"], ["church", "Entire Church"]] as const).map(([k, l]) => (
+            <button type="button" role="tab" aria-selected={scope === k} key={k} onClick={() => setScope(k)} className={cx("min-h-11 rounded-xl text-[14px] font-medium", scope === k ? "bg-surface text-brand shadow-sm ring-1 ring-line" : "text-ink-soft")}>{l}</button>
+          ))}
+        </div>
+      )}
+      {scope === "dept" && r.list.length <= 1 && !r.loading
+        ? <p className="rounded-2xl bg-page px-4 py-6 text-center text-[14px] text-muted">You&apos;re not in a {w.lower("department")} yet. Ask to join one from Home.</p>
+        : <DirectoryList {...r} />}
+    </div>
+  );
+}
+
+/** Pastors, the admin and everyone who already sees the whole church: the full table, as before. */
+function Everyone() {
   const { access, state, updatePerson, addToGroup, put, removedPeople } = useStore();
   const [showInactive, setShowInactive] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -50,9 +148,12 @@ export default function People() {
     .filter((p) => stage === "all" || p.stage === stage)
     .filter((p) => branch === "all" || (branch === "hq" ? !p.branchId : p.branchId === branch))
     .filter((p) => dept === "all" || state.groups.some((g) => (g.id === dept || g.parentId === dept) && g.memberIds.includes(p.id)))
-    .filter((p) => !q || `${p.firstName} ${p.lastName} ${p.phone} ${p.location ?? ""}`.toLowerCase().includes(q.toLowerCase()))
+    // By name, phone or area, and now by title, department, group, profession or skill too
+    .filter((p) => !q || q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => `${p.firstName} ${p.lastName} ${p.phone} ${p.location ?? ""} ${findText(p.id)}`.toLowerCase().includes(w)))
     .sort((a, b) => a.firstName.localeCompare(b.firstName));
 
+  // A person's titles, departments, groups and skills, for the search box
+  function findText(id: string) { const p = state.people.find((x) => x.id === id); return p && access ? searchTextOf(state, p) : ""; }
   const counts = STAGES_NOW().map((s) => ({ ...s, n: all.filter((p) => p.stage === s.key).length }));
   if (!access) return null;
 
@@ -108,7 +209,7 @@ export default function People() {
       <div className="mb-4 flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
-          <input className={cx(inputCls, "bg-surface pl-10")} placeholder="Search by name, phone or area" value={q} onChange={(e) => { setQ(e.target.value); setLimit(20); }} />
+          <input className={cx(inputCls, "bg-surface pl-10")} placeholder="Search a name, phone, area, title, department, group or skill" value={q} onChange={(e) => { setQ(e.target.value); setLimit(20); }} />
         </div>
         {branches.length > 0 && (
           <select className={cx(inputCls, "bg-surface sm:w-52")} value={branch} onChange={(e) => setBranch(e.target.value)} aria-label="Branch">

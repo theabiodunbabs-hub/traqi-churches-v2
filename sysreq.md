@@ -5,7 +5,7 @@
 
 **Follow every person from their first visit to leadership, and give every pastor a clear view of the people in their care.**
 
-![Version](https://img.shields.io/badge/spec-v13.0-4F46E5) ![Stack](https://img.shields.io/badge/Next.js-15-black) ![React](https://img.shields.io/badge/React-19-61DAFB) ![DB](https://img.shields.io/badge/Supabase-Postgres-3ECF8E) ![Tests](https://img.shields.io/badge/tests-289%20passing-22C55E)
+![Version](https://img.shields.io/badge/spec-v14.0-4F46E5) ![Stack](https://img.shields.io/badge/Next.js-15-black) ![React](https://img.shields.io/badge/React-19-61DAFB) ![DB](https://img.shields.io/badge/Supabase-Postgres-3ECF8E) ![Tests](https://img.shields.io/badge/tests-289%20passing-22C55E)
 
 </div>
 
@@ -332,6 +332,20 @@ flowchart LR
 | PPL-9 | **Inactive** reasons: moved, other church, deceased, other. |
 | PPL-10 | **Invite links** (`/invite/[token]`) connect any sign-in to an existing person (`redeem_invite`). |
 | PPL-11 | **Activity log**: every change, in Lagos time, append-only. |
+
+### 6.3 People, Connect and Professional Niche (round 14)
+
+**People** shows in the sidebar for everyone, with **Everyone**, **Connect** (the church's own name for it) and **Niche** (when switched on) beneath it. Each opens a tab of one page (`/people?tab=people|connect|dept|niche`). Everyone opens on the tab most useful to them: a pastor on People, a worker on their department, a member on Connect. Lists are ordered by rank (Lead Pastor, pastors, heads, assistants, workers, members).
+
+| ID | Requirement |
+|---|---|
+| PPL-13 | **Who sees whom.** Members and workers see the **key people** (pastors, the admin, Membership and Follow-up heads); a key person's number shows only when they switch on *Show my number* (off by default). Workers see their **department** with numbers (a unit counts as its department). **Heads and leaders** can widen to **Leaders** and **Entire Church**, with names and numbers, but never open there. Children are never listed. Pastors and the admin keep the full table. |
+| PPL-14 | **Search for everyone** by name, title ("Associate Pastor"), department, Connect group, niche role and skill. Numbers only appear where the rules above allow. People can switch off *Show me in skills search*. The same search works in the search bar, the People page and counselling referrals. |
+| PPL-15 | **Connect** (default name "Connect"; suggestions Cell, Cluster, Home Fellowship, House Fellowship, Life Group, Small Group, or Other), renamed by the admin, a pastor or anyone who may create groups. A group has a name, description, meeting details, areas it covers, leads and a WhatsApp link. One Connect group per person. Joining asks the lead, with a reason; members of a group see each other's numbers. |
+| PPL-16 | **Address match.** From a member's area, Traqi recommends the Connect group covering it, else a nearby one, and tells the member ("Based on your address, join Ogba Connect"), the admin and the group's lead. The admin is also told about people with no group nearby. |
+| PPL-17 | **Professional Niche** (4th tab, renameable by its creator or the Niche Leads; switched on by a pastor or the admin), with ready-made fields (Healthcare, Technology, Banking & Finance, Law and others). Several niches per person, each with its own role ("Nurse", "Developer"). Joining needs no approval. Members see names, roles and skills, not numbers. |
+| PPL-18 | **Leaders edit their group** (details and WhatsApp link). The WhatsApp link is shown only to people who joined. *Connect Lead* and *Niche Lead* are ready-made roles. |
+| PPL-19 | **Never departments.** Connect groups and niches live in their own tables (`circles`, `circle_members`, `circle_links`), so joining one never makes anyone a worker or a head. |
 
 ---
 
@@ -908,7 +922,7 @@ erDiagram
 | Group | Tables |
 |---|---|
 | Tenancy & access | `churches`, `platform_owners`, `roles`, `role_assignments`, `invites` |
-| People | `people`, `households`, `groups`, `group_members`, `placements`, `care_notes`, `activity_log` |
+| People | `people`, `households`, `groups`, `group_members`, `placements`, `care_notes`, `activity_log`, `circles`, `circle_members`, `circle_links` (round 14) |
 | Follow-up & outreach | `followup_cases`, `followup_contacts`, `outreaches`, `outreach_contacts`, `challenges` |
 | Gatherings | `meetings`, `attendance_records`, `headcounts`, `absences`, `meeting_rsvps` |
 | Classes | `programmes`, `class_sessions`, `enrolments` |
@@ -934,6 +948,7 @@ Committee, duty teams, check-in link and day plans live inside `events.data`. Ea
 | Invite challenges | `event_leaderboard`, `my_challenges`, `challenge_rows`, `challenge_regs`, `event_challenge_guard` |
 | Standing in for a head | `head_for`, `acts_as_head`, `is_head_of`, `group_has_head`, `committee_for`, `acts_for_committee`, `church_role_people` |
 | Finance & equipment | `finance_staff`, `fund_guard`, `fund_start`, `fund_finance`, `fund_pastors`, `equipment_guard`, `equipment_log` |
+| People directory (round 14) | `people_directory`, `connect_suggestions`, `set_circle_settings`, `in_circle`, `leads_circle`, `runs_connect`, `runs_niches`, `manages_circle`, `circle_guard`, `circle_member_guard`, `dir_rank`, `is_key_person`, `shares_dept`, `shares_connect`, `heads_anything`, `sees_all_people` |
 | Guards | `people_self_guard`, `role_change_guard`, `role_perm_guard` |
 | Email & owner | `email_recipients`, `email_summary`, `email_event_reminders`, `lagos_today`, `owner_stats`, `set_church_verified` |
 
@@ -956,6 +971,7 @@ Committee, duty teams, check-in link and day plans live inside `events.data`. Ea
 | `0019_round11` | Round 11: `event_challenges` and the boards (also `traqi-database-round-11.sql`) |
 | `0020_round12` | Round 12: `equipment`, `fund_guard`, standing in for a missing head (also `traqi-database-round-12.sql`) |
 | `0021_round13` | Round 13: branch privacy, households, budgets (`fund_guard` v2, `budget_tasks`), equipment issues, stock-takes, loans and gate passes, testimonies and voice notes, family links, child safety, custody and check-ins, the weekly brief email (also `traqi-database-round-13.sql`) |
+| `0022_round14` | Round 14: Connect groups and Professional Niches (`circles`, `circle_members`, `circle_links`), the people directory with phone rules and search (also `traqi-database-round-14.sql`) |
 | `0014_event_form_names` | Round 6: `register_event` saves first and last name and the alternative number, and requires email (also `traqi-database-round-6.sql`) |
 
 ---
@@ -1029,6 +1045,8 @@ Without the two Supabase values the app runs in **demo mode**.
 | `tests/invites.test.ts` | Invite names, which link is copied for each role and place, matching (exact, close, swapped, tie, none), answers and corrections, phone numbers, placeholders, landscape themes |
 | `tests/challenges-equipment.test.ts` | Boards and overlapping challenges, who runs them, equipment steps, fund stages, the admin standing in |
 | `tests/sql/*.test.ts` | **The real migrations in an in-memory Postgres (PGlite):** backfill, names never reused, privacy rules per role, forged stages refused, each file run twice, round files equal to the migrations, the demo church loads |
+| `tests/people-directory.test.ts` | Who sees whom and which numbers, rank order, search by title, department, group, niche and skill, address match and notices, Connect and niches never make workers, tab defaults |
+| `tests/sql/round14.test.ts` | The round 14 tables and directory in Postgres: joining, one Connect at a time, WhatsApp links for joiners only, settings, scopes and phones, search, other churches |
 | `tests/titles.test.ts` | Reading titles on import (Head Usher, Asst. Choir Lead) |
 | `tests/setup.test.ts` · `tests/theme.test.ts` | Church setup, reserved slugs, colour contrast |
 | `scripts/demo-church.test.ts` | Builds the Graceville demo SQL, the removal SQL and the logins JSON, and checks each persona's view |
@@ -1054,7 +1072,7 @@ Both are safe to run more than once and need rounds 5–7 first. The content fil
 src/app            screens (Next.js App Router): (app)/ signed-in, public routes, api/cron
 src/components     shell, UI kit, feature components
 src/lib            types, rules (access, domain, funds, event-mgmt, journey), store, live sync, seed data, email
-supabase/          database migrations 0001 → 0020
+supabase/          database migrations 0001 → 0022
 tests/ scripts/    unit tests, demo church builder
 preview/           single-file click-through preview (npm run preview:build)
 ```
@@ -1065,6 +1083,7 @@ preview/           single-file click-through preview (npm run preview:build)
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-12-04 | 14.0 | **Round 14: People, Connect, Professional Niche and smarter search.** People in the sidebar for everyone, with Everyone, Connect and Niche. Directory by rank with phone rules (key people choose to show their number; departments and Connect groups see each other's; heads widen to Leaders and Entire Church). Search by title, department, group, niche role and skill everywhere. Connect groups (renameable, one per person, join with a reason, address recommendations to the member, admin and lead, WhatsApp link for joiners). Professional Niche tab with ready-made fields and several niches each. Connect Lead and Niche Lead roles. Migration 0022. |
 | 2026-12-03 | 13.0 | **Round 13: Resources, testimonies, children and family, drift and the weekly brief.** Resources menu (Budgets and Equipment). Budgets: worker and reviewer views, head edits and combines, budget tasks, priority labels, committee approves/compiles/sends to Finance, Admin or both, pastor in charge with a Lead Pastor limit, payouts per department, equipment lines, smart features without AI. Equipment: condition labels, issues, stock-taking, borrowing inside and outside the church with gate passes. Testimonies with voice notes, scheduling and confirmation, A4 PDF, fruit, public form. Children and family: households with roles, family links and tree, child safety and custody layers, emergency access, check-in with pickup codes, family registration, teen logins. Drift warning and weekly brief (Home and Monday email). Security: branch privacy in the database, households rule, children hidden from workers. Migration 0021. |
 | 2026-11-30 | 12.0 | **Round 12: equipment and budgets.** Departments list what they own (members' items and changes wait for the head); budgets refer to listed items with a copy kept; every request a member raises for a department goes to its head first; nobody moves on their own request; the admin stands in or passes it on where a head or committee reviewer is missing (also joining a department, welfare minutes, first-timer assignment). `fund_guard` replaces `fund_event_guard` and checks every stage of every request. Migration 0020. |
 | 2026-11-30 | 11.0 | **Round 11: invite challenges.** Many per event, two boards, trend, departments, conversion, direct invite analysis, Excel, Home cards. Boards are worked out in the database without contact details. Migration 0019. |

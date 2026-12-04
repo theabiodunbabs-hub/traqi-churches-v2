@@ -504,5 +504,30 @@
   "data",
   "person_id",
   "updated_at"
+ ],
+ "circles": [
+  "id",
+  "church_id",
+  "data",
+  "kind",
+  "by_id",
+  "updated_at"
+ ],
+ "circle_members": [
+  "id",
+  "church_id",
+  "data",
+  "circle_id",
+  "person_id",
+  "role",
+  "status",
+  "updated_at"
+ ],
+ "circle_links": [
+  "id",
+  "church_id",
+  "data",
+  "circle_id",
+  "updated_at"
  ]
 }

@@ -8,6 +8,8 @@ import {
   Megaphone, Plus, Banknote, Baby, Boxes, ScanLine, Sparkle, TrendingDown, Mail, MessageCircleHeart, Search, Settings2, Share, Trophy, HandHeart, Sparkles, Package, Sprout, Users, UserRound, X,
 } from "lucide-react";
 import { actionsFor } from "@/lib/funds";
+import { connectName, nicheOn } from "@/lib/directory";
+import { DirectoryList, useDirectory } from "./directory-list";
 import { decidesIssue, loansWaiting, waitsOn } from "@/lib/equipment";
 import { budgetsLabel, openTasksFor } from "@/lib/budgets";
 import { childrenHead, onChildrenTeam } from "@/lib/family";
@@ -60,6 +62,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", k);
   }, []);
   useEffect(() => { setDrawer(false); setBell(false); }, [path]);
+  // People's tabs change ?tab= without a navigation: redraw so the sidebar marks the right one
+  const [, setSearch] = useState("");
+  useEffect(() => {
+    const f = () => setSearch(location.search);
+    window.addEventListener("traqi:url", f); window.addEventListener("popstate", f);
+    return () => { window.removeEventListener("traqi:url", f); window.removeEventListener("popstate", f); };
+  }, []);
 
   const notes = useMemo(() => (me && access ? notificationsFor(state, access, me) : []), [state, access, me]);
   const seen = useSeen(me?.id);
@@ -83,7 +92,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Six places, each holding a few pages. The church's logo and name take you home.
   const hubDefs: Hub[] = [
     { key: "people", label: "People", icon: Users, items: [
-      { href: "/people", label: "Everyone", icon: Users, show: (a) => a.seesEveryone || a.leads.size > 0 || a.can("people.view") },
+      { href: "/people?tab=people", label: "Everyone", icon: Users, show: () => true },
+      { href: "/people?tab=connect", label: connectName(state.church.profile), icon: Users, show: () => true },
+      ...(nicheOn(state.church.profile) ? [{ href: "/people?tab=niche", label: "Niche", icon: Users, show: () => true }] : []),
       { href: "/messages", label: "Messages", icon: MessageCircle, show: (a) => !a.isMemberOnly },
     ] },
     { key: "follow", label: "Follow-up", icon: Sprout, items: [
@@ -120,7 +131,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     ] : [] },
   ];
   const hubs = hubDefs.map((h) => ({ ...h, items: h.items.filter((i) => i.show(access)) })).filter((h) => h.items.length);
-  const isIn = (href: string) => path === href || path.startsWith(href + "/");
+  // "/people?tab=connect": the page, and the tab when the address names one
+  const isIn = (href: string) => { const [base, query] = href.split("?"); const onPage = path === base || path.startsWith(base + "/"); return onPage && (!query || path !== base || (typeof window !== "undefined" && (location.search.includes(query) || (!location.search.includes("tab=") && query === "tab=people")))); };
   const activeHub = hubs.find((h) => h.key === "settings" ? path.startsWith("/settings") || path.startsWith("/activity") : h.items.some((i) => isIn(i.href)));
   const canAdd = access.can("followup.assign") || access.can("people.edit");
   const isOwner = mode === "demo" ? access.isLead : ownerLive;
@@ -469,6 +481,12 @@ export function InstallPrompt() {
   );
 }
 
+/** Members find people by name, title, department, group or skill, with numbers only when allowed. */
+function PaletteDirectory({ q }: { q: string }) {
+  const r = useDirectory("search", q);
+  return <DirectoryList {...r} empty="Nobody matches yet. Try a title, a department or a skill." />;
+}
+
 /** One box for everything: find a person, or ask Traqi a question. */
 function Palette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { access, state } = useStore();
@@ -491,7 +509,7 @@ function Palette({ open, onClose }: { open: boolean; onClose: () => void }) {
         <form className="flex items-center gap-3 border-b border-line px-4" onSubmit={(e) => { e.preventDefault(); if (people[i] && !answer) go(`/people/${people[i].id}`); else if (q.trim()) setAsked(ask(state, access, q)); }}>
           <Search size={18} className="shrink-0 text-muted" />
           <input
-            autoFocus value={q} placeholder={access.isMemberOnly ? "Ask about events, classes…" : "Find a person, or ask a question"}
+            autoFocus value={q} placeholder={access.isMemberOnly ? "Find a person or a skill, or ask about events" : "Find a person, or ask a question"}
             onChange={(e) => { setQ(e.target.value); setI(0); setAsked(null); }}
             onKeyDown={(e) => {
               if (e.key === "Escape") onClose();
@@ -503,6 +521,7 @@ function Palette({ open, onClose }: { open: boolean; onClose: () => void }) {
           <button type="button" onClick={onClose} className="rounded-lg p-2 text-muted hover:bg-page" aria-label="Close"><X size={17} /></button>
         </form>
         <div className="max-h-[65vh] overflow-y-auto p-2">
+          {access.isMemberOnly && q.trim().length >= 2 && !shown && <div className="p-2"><PaletteDirectory q={q.trim()} /></div>}
           {shown && (
             <div className="pop m-1 mb-2 rounded-2xl bg-brand-soft/50 p-4">
               <div className="flex items-start gap-3">

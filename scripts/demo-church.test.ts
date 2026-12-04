@@ -244,7 +244,7 @@ it("builds the Graceville demo", () => {
   };
   const genDate = new Date().toISOString().slice(0, 10);
   const userIds = LOGINS.map((l) => ({ ...l, uid: uuid(), pid: map.get(l.personId)! }));
-  const ORDER = ["people", "groups", "group_members", "roles", "role_assignments", "followup_cases", "followup_contacts", "care_notes", "placements",
+  const ORDER = ["people", "groups", "group_members", "circles", "circle_members", "circle_links", "roles", "role_assignments", "followup_cases", "followup_contacts", "care_notes", "placements",
     "meetings", "headcounts", "attendance_records", "absences", "welfare_requests", "programmes", "class_sessions", "enrolments", "registrations", "service_counts", "lodgements",
     "transfers", "message_templates", "announcements", "wishes", "invites", "app_feedback", "prayer_requests", "download_log", "outreaches", "outreach_contacts", "challenges", "church_invites", "equipment", "fund_requests", "counsel_requests", "counsel_private", "welfare_minutes", "event_notes", "meeting_rsvps", "activity_log"];
   const ins = (t: string, list: Record<string, unknown>[]) => {

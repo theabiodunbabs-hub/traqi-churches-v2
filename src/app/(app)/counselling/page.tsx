@@ -4,6 +4,8 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowUpRight, CalendarCheck, CalendarPlus, Check, ChevronLeft, ChevronRight, Clock, Forward, Lock, MapPin, MessageCircleHeart, Send, Settings2, Shuffle, Video, X } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { findPeople } from "@/lib/ask";
+import { isKeyPerson, searchTextOf } from "@/lib/directory";
 import type { SeedState } from "@/lib/seed";
 import type { Access } from "@/lib/access";
 import { Avatar, Badge, Button, Empty, Field, PageHeader, Sheet, Tabs, cx, inputCls, toast } from "@/components/ui";
@@ -209,7 +211,8 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   const now = () => new Date().toISOString();
   const nm = (id?: string) => { const x = state.people.find((y) => y.id === id); return x ? fullName(x) : ""; };
   const save = (patch: Partial<CounselRequest>, text: string, toastText: string) => { put("counsel", { ...r, ...patch, log: [...r.log, { at: now(), byId: me.id, text }] }, text.toLowerCase()); toast(toastText); setMode(null); setNote(""); };
-  const found = q.trim() ? state.people.filter((x) => !x.isChild && x.id !== r.personId && (x.stage === "leader" || x.stage === "worker") && fullName(x).toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6) : [];
+  // By name, title ("Associate Pastor"), department, group, profession or skill ("counselling")
+  const found = q.trim() ? findPeople(state.people.filter((x) => !x.isChild && !x.inactive && x.id !== r.personId && (x.stage === "leader" || x.stage === "worker" || isKeyPerson(state, x.id))), q, 6, (p) => searchTextOf(state, p)) : [];
   const status = own ? memberStatus(r) : null;
   const meetWith = [pastorId, me.id, ...setup.delegates.map((d) => d.personId)].filter((x, i, a): x is string => !!x && a.indexOf(x) === i);
 

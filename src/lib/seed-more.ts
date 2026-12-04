@@ -6,8 +6,10 @@ import { defaultJourney } from "./journey";
 import { DEFAULT_TEMPLATES } from "./templates";
 import type { BudgetTask, EquipmentIssue, StockTake, EquipmentLoan, Testimony, Relationship, ChildSafety, ChildCustody, ChildCheckin,
   Announcement, Attendance, Away, ChurchEvent, ChurchProfile, ClassSession, Enrolment, FollowCase, Group, Headcount, Invite, Lodgement,
-  Meeting, MessageTemplate, Person, Programme, Registration, ServiceCount, Transfer, EventChallenge, Equipment, WelfareRequest, Wish, AppFeedback, PrayerRequest, DownloadLog, Outreach, OutreachContact, Challenge, ChurchInvite, FundRequest, CounselRequest, EventNote, Rsvp } from "./types";
+  Meeting, MessageTemplate, Person, Programme, Registration, ServiceCount, Transfer, EventChallenge, Equipment, Circle, CircleMember, CircleLink, WelfareRequest, Wish, AppFeedback, PrayerRequest, DownloadLog, Outreach, OutreachContact, Challenge, ChurchInvite, FundRequest, CounselRequest, EventNote, Rsvp } from "./types";
 import type { InviteFaces, InviteFeed } from "./invites";
+import type { ConnectSuggestion } from "./directory";
+import { recommendConnect } from "./directory";
 
 function rng(seed: number) {
   return () => {
@@ -499,6 +501,40 @@ export function buildMore({ people, groups, P, cases, dayISO, stampISO }: Input)
   // A member's budget, waiting for the Media head
   funds.push({ id: "fr9", byId: worker("g-media"), at: stampISO(-12), title: "Lens repair", purpose: "The 24-70mm lens no longer focuses.", groupId: "g-media", category: "Equipment", lines: [fl("l1", "Autofocus motor repair", 1, 95000)],
     equipmentIds: ["eq2"], equipmentPurpose: "repair", equipment: [{ id: "eq2", name: "Sony FE 24-70mm lens", model: "SEL2470GM2", condition: "Good", quantity: 1 }], stage: "department", history: [h(-12, worker("g-media"), "Sent to the head of Media")], payments: [] });
+  // ---------- Round 14: two Connect groups by area, three niches, skills ----------
+  profile.connect = { name: "Connect" };
+  profile.niche = { on: true, leadIds: [P.training.id] };
+  const circles: Circle[] = [
+    { id: "cn-ogba", kind: "connect", name: "Ogba Connect", description: "Friends from Ogba, Agidingbi and Ikeja.", meeting: "Wednesdays, 6:30 PM", areas: ["Ogba", "Agidingbi", "Ikeja", "Omole"], createdById: P.admin.id, at: stampISO(-24 * 60) },
+    { id: "cn-lekki", kind: "connect", name: "Lekki Connect", description: "Lekki, Ajah and Victoria Island.", meeting: "Thursdays, 7 PM", areas: ["Lekki", "Ajah", "Victoria Island"], createdById: P.admin.id, at: stampISO(-24 * 50) },
+    { id: "nc-health", kind: "niche", name: "Healthcare", roles: ["Doctor", "Nurse", "Pharmacist", "Lab scientist"], createdById: P.training.id, at: stampISO(-24 * 30) },
+    { id: "nc-tech", kind: "niche", name: "Technology", roles: ["Developer", "Data analyst", "IT support"], createdById: P.training.id, at: stampISO(-24 * 30) },
+    { id: "nc-finance", kind: "niche", name: "Banking & Finance", roles: ["Banker", "Accountant", "Auditor"], createdById: P.training.id, at: stampISO(-24 * 30) },
+  ];
+  const cm = (circleId: string, personId: string, role: "lead" | "assistant" | "member" = "member", more: Partial<CircleMember> = {}): CircleMember =>
+    ({ id: `${circleId}|${personId}`, circleId, personId, role, status: "active", at: stampISO(-24 * 20), ...more });
+  const near = (area: string) => adults.filter((p) => (p.location ?? "").toLowerCase().includes(area.toLowerCase()) && !Object.values(P).some((x) => x.id === p.id));
+  const ogba = near("ogba").slice(0, 6), lekki = near("lekki").slice(0, 5);
+  const circleMembers: CircleMember[] = [
+    cm("cn-ogba", P.worker.id, "lead"), ...ogba.map((p) => cm("cn-ogba", p.id)), cm("cn-ogba", P.member.id),
+    cm("cn-lekki", P.choir.id, "lead"), ...lekki.map((p) => cm("cn-lekki", p.id)),
+  ];
+  // Lives elsewhere but asked for Ogba: waits for the Ogba lead, with the reason
+  const asker = adults.find((p) => p.location && !circleMembers.some((m) => m.personId === p.id) && !Object.values(P).some((x) => x.id === p.id) && !(p.location ?? "").toLowerCase().includes("ogba"));
+  if (asker) circleMembers.push(cm("cn-ogba", asker.id, "member", { status: "pending", reason: "Family or friends there", recommendedId: recommendConnect(circles, asker.location)?.id }));
+  const jobs: [string, string, string][] = [["Nurse", "nc-health", "Nurse"], ["Doctor", "nc-health", "Doctor"], ["Pharmacist", "nc-health", "Pharmacist"], ["Software developer", "nc-tech", "Developer"], ["Banker", "nc-finance", "Banker"], ["Accountant", "nc-finance", "Accountant"]];
+  adults.forEach((p) => {
+    const j = jobs.find(([job]) => p.occupation === job);
+    if (j) circleMembers.push(cm(j[1], p.id, "member", { nicheRole: j[2] }));
+  });
+  circleMembers.push(cm("nc-health", P.welfare.id, "lead", { nicheRole: "Doctor" }), cm("nc-tech", P.media.id, "lead", { nicheRole: "Developer" }));
+  const SKILLS: Record<string, string[]> = { "Software developer": ["web development", "project management"], Accountant: ["Excel", "bookkeeping"], Banker: ["financial planning"], Nurse: ["first aid", "patient care"], Teacher: ["public speaking", "lesson planning"], "Fashion designer": ["tailoring"], Lawyer: ["contracts"] };
+  adults.forEach((p) => { if (SKILLS[p.occupation ?? ""]) p.skills = SKILLS[p.occupation!]; });
+  const media = adults.find((p) => p.id === P.media.id); if (media) media.skills = ["video editing", "photography", "project management"];
+  const circleLinks: CircleLink[] = [{ id: "cn-ogba", circleId: "cn-ogba", whatsapp: "https://chat.whatsapp.com/ogba-connect" }, { id: "cn-lekki", circleId: "cn-lekki", whatsapp: "https://chat.whatsapp.com/lekki-connect" }];
+  // Pastor Femi shows his number to members; the admin doesn't
+  const leadP = adults.find((p) => p.id === P.lead.id); if (leadP) leadP.prefs = { ...(leadP.prefs ?? {}), showNumber: true };
+
   // Counselling requests: one waiting on the PA, one scheduled, one referred
   const counsel: CounselRequest[] = [
     { id: "cs1", personId: P.member.id, at: stampISO(-20), urgency: "soon", description: "My wife and I keep arguing about money and it's affecting the children. We'd like to talk to a pastor together.", tags: ["Marriage", "Finances"], status: "new", log: [{ at: stampISO(-20), byId: P.member.id, text: "Asked for counselling" }] },
@@ -542,6 +578,7 @@ export function buildMore({ people, groups, P, cases, dayISO, stampISO }: Input)
       eventNotes, rsvps, eventChallenges, equipment, inviteFeed: undefined as InviteFeed | undefined, inviteFaces: {} as InviteFaces,
       budgetTasks: [] as BudgetTask[], issues: [] as EquipmentIssue[], stockTakes: [] as StockTake[], loans: [] as EquipmentLoan[], testimonies: [] as Testimony[],
       relationships: [] as Relationship[], childSafety: [] as ChildSafety[], childCustody: [] as ChildCustody[], childCheckins: [] as ChildCheckin[],
+      circles, circleMembers, circleLinks, connectSuggestions: undefined as ConnectSuggestion[] | undefined,
     },
   };
 }
@@ -568,4 +605,7 @@ export const emptyCollections = () => ({
   inviteFeed: undefined as InviteFeed | undefined,
   /** Whose picture is on which event's invite (live: only mine, kept by the database, never saved from here). */
   inviteFaces: {} as InviteFaces,
+  circles: [] as Circle[], circleMembers: [] as CircleMember[], circleLinks: [] as CircleLink[],
+  /** Live: people the admin or a Connect lead should invite to a group (read from the database, never saved). */
+  connectSuggestions: undefined as ConnectSuggestion[] | undefined,
 });

@@ -9,6 +9,7 @@ import { ReachOut, messages } from "@/components/care";
 import { MeetingLink, PastorBoard } from "@/components/pastor-board";
 import { MemberHome } from "@/components/member-home";
 import { EventDuties } from "@/components/event-duties";
+import { CircleCards } from "@/components/circles";
 import { ChallengeCards } from "@/components/invite-challenges";
 import { InviteAsks } from "@/components/invite-bits";
 import { MyEvents } from "@/components/my-events";
@@ -143,6 +144,7 @@ export default function Today() {
 
       <InviteAsks className="mt-5" />
       <ChallengeCards className="mt-5" />
+      <CircleCards className="mt-5" />
       <EventDuties className="mt-5" />
       <MyEvents className="mt-5" />
 

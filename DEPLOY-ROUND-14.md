@@ -1,0 +1,33 @@
+# Round 14: People, Connect, Professional Niche and smarter search
+
+## 1. Update the database (once, after round 13)
+
+Supabase › **SQL Editor** › paste everything from `traqi-database-round-14.sql` › **Run**. It's safe to run again.
+
+**Run it right before the new code goes live.** It:
+- adds `circles` (Connect groups and Professional Niches), `circle_members` and `circle_links` (WhatsApp links, seen only by people who joined and the group's managers);
+- adds the guards: joining a niche is immediate, joining a Connect group waits for its lead, one Connect group per person, nobody makes themselves a lead;
+- adds `people_directory` (who sees whom, with the phone rules and search), `connect_suggestions` (people who need a Connect group, by area) and `set_circle_settings` (the names, switching the niche on, Niche Leads).
+
+Nothing in it touches departments or roles: joining a Connect group or a niche never makes anyone a worker.
+
+To refresh the Graceville demo: run `traqi-remove-demo-church.sql`, then `traqi-demo-church.sql` (it now includes Ogba Connect, Lekki Connect and three niches).
+
+## 2. What's new
+
+- **People in the sidebar for everyone**, with **Everyone**, **Connect** and **Niche** beneath it. Each opens its tab.
+- **Who sees whom**: members see the pastors and key people (a number only when that person switches on *Show my number*); workers see their department with numbers; heads and leaders can widen to Leaders and the Entire Church. Children are never listed.
+- **Search for everyone** by name, title, department, Connect group, niche role or skill, in the search bar, the People page and counselling referrals.
+- **Connect**: the church names it (Cell, Cluster, Home Fellowship and others), leads accept requests with the reason, members see each other's numbers, the WhatsApp link shows after joining. From a member's address Traqi recommends a group and tells the member, the admin and the lead.
+- **Professional Niche**: switched on by a pastor or the admin, renameable, ready-made fields, several niches each with a role.
+- **Connect Lead** and **Niche Lead** are ready-made roles under Add role.
+
+## 3. Test it (Graceville demo, password as before)
+
+1. Sign in as a **plain member**: People shows in the sidebar. The People tab lists the Lead Pastor first with a number, and other key people without one.
+2. Search "nurse", "media", "lead pastor" and "ogba connect": each finds people, without numbers you shouldn't see.
+3. Open **Connect** as a member with no group: the recommended group shows. Ask to join with a reason.
+4. Sign in as the **Ogba Connect lead** (Worker sign-in): the request shows on Home and in Connect, with the reason. Accept it; the member now sees the group's numbers and WhatsApp link.
+5. Sign in as a **head** (Choir): Your Department, Leaders and Entire Church switch; numbers show.
+6. Sign in as the **Lead Pastor** or **Admin**: rename Connect (for example to Cell), switch the niche on or off, add a field, choose Niche Leads.
+7. As any member, open **Niche**, join Healthcare as "Nurse", then search "nurse".

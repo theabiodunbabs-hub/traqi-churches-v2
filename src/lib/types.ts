@@ -34,7 +34,13 @@ export type Person = {
   /** Their own choices: announcements off, nudge email time. */
   prefs?: { noAnnouncements?: boolean; noNudgeEmail?: boolean; noReportEmails?: boolean; noEmails?: boolean;
     /** How their picture is framed when they share an invite with it (whether it's shown is chosen per event: invite_faces). */
-    inviteFrame?: InviteFrame };
+    inviteFrame?: InviteFrame;
+    /** Key people (pastors, admin, Membership and Follow-up heads): show their own number to members, workers and leaders. Off unless switched on. */
+    showNumber?: boolean;
+    /** Found by their skills in search. On unless switched off. */
+    inSkillSearch?: boolean };
+  /** What they're good at, for the skills search (round 14). */
+  skills?: string[];
   /** Answers to the church's extra fields, by field id. */
   custom?: Record<string, string>;
   /** People who joined through Traqi search are "not yet confirmed" until the admin confirms them. */
@@ -657,6 +663,23 @@ export type ChildSafety = { id: string; allergies?: string; medical?: string; pi
 export type ChildCustody = { id: string; note: string; byId: string; at: string; sharedWith: string[] };
 /** Round 13: a child checked in to Children's Church, with the code that lets them go home. */
 export type ChildCheckin = { id: string; childId: string; date: string; ageGroup?: string; code: string; byId: string; at: string; pickedAt?: string; pickedById?: string; pickedNote?: string };
+/** A Connect group (cell, cluster) by area, or a Professional Niche by field of work (round 14). Never a department: joining one never makes someone a Worker. */
+export type Circle = {
+  id: string; kind: "connect" | "niche"; name: string; description?: string;
+  /** e.g. "Wednesdays, 6 PM at the Adeyemis'". */ meeting?: string;
+  /** Connect: the areas it covers, e.g. Obantoko, Asero. */ areas?: string[];
+  /** Niche: suggested roles, e.g. Doctor, Nurse. */ roles?: string[];
+  createdById: string; at: string;
+};
+export type CircleMember = {
+  id: string; circleId: string; personId: string; role: "lead" | "assistant" | "member";
+  /** Connect: waits for the lead. Niche: active at once. */ status: "pending" | "active";
+  /** Why they chose a group other than the one recommended. */ reason?: string; recommendedId?: string;
+  /** Their role in a niche, e.g. Nurse. */ nicheRole?: string;
+  at: string; decidedById?: string;
+};
+/** A group's WhatsApp link: only for the people in it and those who run it. */
+export type CircleLink = { id: string; circleId: string; whatsapp: string };
 /** How fund requests flow. Set by the pastor or finance lead. */
 export type FinanceSetup = {
   route: 1 | 2 | 3;
@@ -736,6 +759,10 @@ export type ChurchProfile = {
   offeringsAt?: "branch" | "hq";
   regions?: { id: string; name: string; overseerId?: string }[];
   branches?: Branch[];
+  /** Round 14: what the church calls its small groups (Connect, Cell, Cluster…). */
+  connect?: { name?: string };
+  /** Round 14: Professional Niche, switched on by the pastor, with the Niche Leads who run it. */
+  niche?: { on?: boolean; name?: string; leadIds?: string[] };
   /** Round 13: stock-taking, the gate team and external loans. */
   equipment?: EquipmentSetup;
   /** Round 13: testimony labels and how many people share live per service. */
@@ -763,4 +790,5 @@ export type Resource = { id: string; title: string; url: string; kind: "youtube"
 export type Branch = { id: string; name: string; slug: string; regionId?: string; pastorId?: string; address?: string; directions?: string; city?: string; logo?: string; services?: ServiceSlot[] };
 
 export type TermKey = "firstTimer" | "firstTimers" | "followUp" | "department" | "departments" | "welfare" | "worker" | "workers" | "member" | "members";
+// (Connect and Professional Niche keep their own names in profile.connect.name and profile.niche.name.)
 export type CustomField = { id: string; label: string; type: "text" | "date" | "choice" | "yesno" | "number"; options?: string[]; onWelcome?: boolean; hidden?: boolean };

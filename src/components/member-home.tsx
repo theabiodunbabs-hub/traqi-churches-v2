@@ -5,6 +5,7 @@ import { HomeExtras } from "./home-extras";
 import Link from "next/link";
 import { useState } from "react";
 import { EventDuties } from "./event-duties";
+import { CircleCards } from "./circles";
 import { ChallengeCards } from "./invite-challenges";
 import { InviteAsks } from "./invite-bits";
 import { MyEvents } from "./my-events";
@@ -104,6 +105,7 @@ export function MemberHome() {
 
       <InviteAsks className="mt-4" />
       <ChallengeCards className="mt-4" />
+      <CircleCards className="mt-4" />
       <EventDuties className="mt-4" />
 
       {me.notConfirmed && (

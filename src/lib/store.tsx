@@ -4,7 +4,7 @@ import { clearCache, readCache, writeCache } from "./cache";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { LIVE, newId, supabase } from "./supabase";
 import { addFamilyLive, childEmergencyLive, gatePassLive, inviteChildLive, uploadVoiceLive, voiceUrlLive, type GateInfo } from "./live";
-import { EMPTY, answerInvite as answerInviteLive, myFaces, myInviteAsks, readRegistrations, setMyFace, shareMyFace, setInviter, createChurchV2, joinChurchLive, loadChurch, mergeJoiner as mergeJoinerLive, rowJson, snapshotOf, syncState, type Snapshot } from "./live";
+import { EMPTY, answerInvite as answerInviteLive, connectSuggestions, setCircleSettings as setCircleSettingsLive, myFaces, myInviteAsks, readRegistrations, setMyFace, shareMyFace, setInviter, createChurchV2, joinChurchLive, loadChurch, mergeJoiner as mergeJoinerLive, rowJson, snapshotOf, syncState, type Snapshot } from "./live";
 import { atLeast, firstOfKind, firstStageKey, journeyStages, kindOf, stageView, type Journey } from "./journey";
 import { confirmStage, onClassDone, onEnrolled, onPlaced, onReturned } from "./journey-engine";
 import type { DeptDraft } from "./setup";
@@ -117,6 +117,8 @@ type Store = {
   answerInvite: (regId: string, yes: boolean) => Promise<void>;
   /** The committee and editors correct who invited someone (undefined: nobody). */
   correctInviter: (regId: string, person?: { id: string; name: string }) => Promise<void>;
+  /** What the church calls its Connect groups, whether niches are on, and the Niche Leads. */
+  setCircleSettings: (kind: "connect" | "niche", patch: Record<string, unknown>) => Promise<void>;
   /** I've shared my invite for this event: my picture is on for it, unless I've already chosen. Nothing without a picture. */
   shareFace: (e: { id: string; slug: string }) => void;
   /** Switch my picture on or off for one event's invite. */
@@ -145,7 +147,7 @@ export type FamilyInput = { kind: "child" | "spouse"; firstName: string; lastNam
 export type ListKey = "meetings" | "headcounts" | "attendance" | "away" | "welfare" | "programmes" | "sessions" | "enrolments" | "events" | "registrations"
   | "counts" | "lodgements" | "transfers" | "templates" | "announcements" | "wishes" | "invites" | "appFeedback" | "prayers" | "downloads"
   | "outreaches" | "outreachContacts" | "challenges" | "churchInvites" | "funds" | "counsel" | "eventNotes" | "rsvps" | "eventChallenges" | "equipment"
-  | "budgetTasks" | "issues" | "stockTakes" | "loans" | "testimonies" | "relationships" | "childSafety" | "childCustody" | "childCheckins";
+  | "budgetTasks" | "issues" | "stockTakes" | "loans" | "testimonies" | "relationships" | "childSafety" | "childCustody" | "childCheckins" | "circles" | "circleMembers" | "circleLinks";
 
 /** How items in each collection are identified. */
 export const keyOf = (key: ListKey, item: Record<string, unknown>): string =>
@@ -224,6 +226,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (userId) void writeCache({ userId, churchId: r.churchId, meId: r.meId, at: Date.now(), state: r.state });
         // Invite questions for this person: read beside the church's data, never saved back
         void myInviteAsks(r.churchId).then((inviteFeed) => setState((s) => { const n = { ...s, inviteFeed }; if (s === loaded.current) loaded.current = n; return n; })).catch(() => {});
+        void connectSuggestions(r.churchId).then((connectSuggestions) => setState((s) => { const n = { ...s, connectSuggestions }; if (s === loaded.current) loaded.current = n; return n; })).catch(() => {});
         void myFaces(r.churchId).then((f) => setState((s) => { const n = { ...s, inviteFaces: Object.fromEntries(Object.entries(f).map(([ev, on]) => [faceKey(r.meId, ev), on])) }; if (s === loaded.current) loaded.current = n; return n; })).catch(() => {});
       } else {
         const { data } = await supabase!.auth.getSession();
@@ -325,6 +328,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
     return {
       ready, state: shown, me, removedPeople, absorb, refreshRegistrations,
+      setCircleSettings: async (kind, patch) => {
+        if (LIVE) {
+          await setCircleSettingsLive(churchId.current!, kind, patch);
+          setState((s) => {
+            const n = { ...s, church: { ...s.church, profile: { ...(s.church.profile ?? DEFAULT_PROFILE()), [kind]: { ...(s.church.profile?.[kind] ?? {}), ...patch } } } };
+            // Saved by the database already: don't send it again
+            if (snap.current && churchId.current) snap.current.churches = snapshotOf(n, churchId.current).churches;
+            return n;
+          });
+          return;
+        }
+        setState((s) => log({ ...s, church: { ...s.church, profile: { ...(s.church.profile ?? DEFAULT_PROFILE()), [kind]: { ...(s.church.profile?.[kind] ?? {}), ...patch } } } }, actor, `changed the ${kind === "connect" ? "Connect" : "Professional Niche"} settings`));
+      },
       shareFace: (e) => {
         if (!me?.photo || state.inviteFaces[faceKey(me.id, e.id)] !== undefined) return;
         const key = faceKey(me.id, e.id);

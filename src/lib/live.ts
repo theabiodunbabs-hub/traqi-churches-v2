@@ -10,6 +10,7 @@ import type { SeedState } from "./seed";
 import type { Activity, CareNote, Church, Contact, FollowCase, Group, Household, Person, Placement, Role, RoleAssignment, WelfareRequest, CounselRequest } from "./types";
 import { keyOf, type ListKey } from "./store";
 import type { InviteFace, InviteFeed } from "./invites";
+import type { ConnectSuggestion, DirEntry, DirScope } from "./directory";
 import type { Board, ChallengeCard } from "./invite-challenge";
 
 /**
@@ -45,6 +46,9 @@ const JSON_TABLES: { key: ListKey; table: string; cols: (x: Record<string, unkno
   { key: "churchInvites", table: "church_invites", cols: (x) => ({ by_id: x.byId, audience: x.audience }) },
   { key: "challenges", table: "challenges", cols: (x) => ({ by_id: x.createdById, participant_ids: x.participantIds }) },
   { key: "outreachContacts", table: "outreach_contacts", cols: (x) => ({ by_id: x.byId, assignee_id: x.assigneeId ?? null, phone: x.phone }) },
+  { key: "circles", table: "circles", cols: (x) => ({ kind: x.kind, by_id: x.createdById }) },
+  { key: "circleMembers", table: "circle_members", cols: (x) => ({ circle_id: x.circleId, person_id: x.personId, role: x.role, status: x.status }) },
+  { key: "circleLinks", table: "circle_links", cols: (x) => ({ circle_id: x.circleId }) },
   { key: "equipment", table: "equipment", cols: (x) => ({ group_id: x.groupId, status: x.status, by_id: x.byId }) },
   { key: "eventChallenges", table: "event_challenges", cols: (x) => ({ event_id: x.eventId, status: x.status, by_id: x.createdById }) },
   { key: "eventNotes", table: "event_notes", cols: (x) => ({ event_id: x.eventId, by_id: x.byId }) },
@@ -140,7 +144,7 @@ const person = (r: Row): Person => ({
   anniversary: (r.anniversary as string) ?? undefined, feedback: (r.feedback as Person["feedback"]) ?? undefined, prefs: (r.prefs as Person["prefs"]) ?? undefined, custom: (r.custom as Person["custom"]) ?? undefined,
   confirmedAt: (r.confirmed_at as string) ?? undefined, joinedVia: (r.joined_via as Person["joinedVia"]) ?? undefined,
   branchId: (r.branch_id as string) ?? undefined, inviteCode: (r.invite_code as string) ?? undefined,
-  ...((r.extra as Pick<Person, "possibleMatchId" | "unavailable" | "probation" | "awaitingStage" | "formerHead" | "notConfirmed" | "removed" | "leftAll" | "outsider" | "school" | "milestones">) ?? {}),
+  ...((r.extra as Pick<Person, "possibleMatchId" | "unavailable" | "probation" | "awaitingStage" | "formerHead" | "notConfirmed" | "removed" | "leftAll" | "outsider" | "school" | "milestones" | "skills">) ?? {}),
 });
 
 // ---------- app -> database rows ----------
@@ -152,7 +156,7 @@ const personRow = (p: Person, c: string): Row => ({
   consent_at: p.consent?.at ?? null, consent_via: p.consent?.via ?? null,
   photo_url: nul(p.photo), inactive: p.inactive ?? null, is_leader: !!p.isLeader, anniversary: nul(p.anniversary), feedback: p.feedback ?? [], prefs: p.prefs ?? {}, custom: p.custom ?? {},
   confirmed_at: p.confirmedAt ?? null, joined_via: p.joinedVia ?? null, branch_id: nul(p.branchId),
-  extra: { possibleMatchId: p.possibleMatchId, unavailable: p.unavailable, probation: p.probation, awaitingStage: p.awaitingStage, formerHead: p.formerHead, notConfirmed: p.notConfirmed, removed: p.removed, leftAll: p.leftAll, outsider: p.outsider, school: p.school, milestones: p.milestones },
+  extra: { possibleMatchId: p.possibleMatchId, unavailable: p.unavailable, probation: p.probation, awaitingStage: p.awaitingStage, formerHead: p.formerHead, notConfirmed: p.notConfirmed, removed: p.removed, leftAll: p.leftAll, outsider: p.outsider, school: p.school, milestones: p.milestones, skills: p.skills },
 });
 const groupRow = (g: Group, c: string): Row => ({
   id: g.id, church_id: c, name: g.name, kind: g.kind, purpose: nul(g.purpose), parent_id: nul(g.parentId),
@@ -205,7 +209,7 @@ const ORDER: string[] = ["churches", "households", "people", "groups", "group_me
   ...JSON_TABLES.map((t) => t.table), "welfare_minutes", "counsel_private", "activity_log"];
 const APPEND_ONLY = new Set<string>(["followup_contacts", "activity_log", "welfare_minutes", "counsel_private", "app_feedback"]);
 /** Collections whose removed items are deleted in the database too. */
-const DELETABLE = new Set<string>(["relationships", "group_members", "role_assignments", "absences", "registrations", "message_templates", "class_sessions", "headcounts", "attendance_records", "event_notes", "meeting_rsvps", "event_challenges"]);
+const DELETABLE = new Set<string>(["relationships", "group_members", "role_assignments", "absences", "registrations", "message_templates", "class_sessions", "headcounts", "attendance_records", "event_notes", "meeting_rsvps", "event_challenges", "circles", "circle_members", "circle_links"]);
 
 /** Write what changed since the last snapshot. Returns the new snapshot, or the first error. */
 export async function syncState(prev: Snapshot, next: SeedState, churchId: string): Promise<{ snapshot: Snapshot; error?: string }> {
@@ -514,6 +518,21 @@ export async function myChallenges(church: string) {
   const { data, error } = await db().rpc("my_challenges", { c: church });
   if (error) throw new Error(error.message);
   return (data as ChallengeCard[]) ?? [];
+}
+/** The People page's lists, worked out by the database for whoever is asking (names, titles, groups; numbers only when allowed). */
+export async function peopleDirectory(church: string, scope: DirScope, q?: string, circle?: string) {
+  const { data, error } = await db().rpc("people_directory", { c: church, p_scope: scope, p_q: q ?? null, p_circle: circle ?? null });
+  if (error) throw new Error(error.message);
+  return (data as DirEntry[]) ?? [];
+}
+/** People with an area and no Connect group: all of them for the admin, those a lead's areas suit for each lead. */
+export async function connectSuggestions(church: string) {
+  const { data } = await db().rpc("connect_suggestions", { c: church });
+  return (data as ConnectSuggestion[]) ?? [];
+}
+export async function setCircleSettings(church: string, kind: "connect" | "niche", patch: Record<string, unknown>) {
+  const { error } = await db().rpc("set_circle_settings", { c: church, p_kind: kind, p_patch: patch });
+  if (error) throw new Error(error.message);
 }
 export async function eventFeedback(slug: string, event: string, ticket: string, answers: Record<string, string>) {
   const { error } = await db().rpc("event_feedback", { p_slug: slug, p_event: event, p_ticket: ticket, p_answers: answers });
