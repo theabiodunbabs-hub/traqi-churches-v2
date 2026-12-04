@@ -14,7 +14,18 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", images: ["/landing/og.jpg"] },
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Traqi", statusBarStyle: "default" },
-  icons: { apple: "/apple-touch-icon.png" },
+  // The browser-tab icon on every page. SVG for sharp screens, PNG and ICO because Safari (and Chrome at times)
+  // won't show an SVG-only icon, which left the tab blank on the live site.
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+      { url: "/icon-32.png", type: "image/png", sizes: "32x32" },
+      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: "/apple-touch-icon.png",
+  },
 };
 export const viewport: Viewport = { themeColor: "#1e1b4b", width: "device-width", initialScale: 1 };
 

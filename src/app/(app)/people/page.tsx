@@ -18,8 +18,9 @@ import type { Person, Stage } from "@/lib/types";
 import { Tabs } from "@/components/ui";
 import { useWords } from "@/components/theme";
 import { ConnectTab, NicheTab } from "@/components/circles";
-import { DirectoryList, DirectorySearch, MyDirectoryCard, useDirectory } from "@/components/directory-list";
-import { connectName, defaultTab, nicheName, nicheOn, searchTextOf, viewerOf } from "@/lib/directory";
+import { DirectoryList, MyDirectoryCard, useDirectory } from "@/components/directory-list";
+import { connectName, defaultTab, myConnect, myDepts, nicheName, searchTextOf, viewerOf } from "@/lib/directory";
+import { ChevronDown } from "lucide-react";
 import { telLink, waLink } from "@/lib/format";
 
 type Tab = "people" | "connect" | "dept" | "niche";
@@ -48,17 +49,25 @@ export default function PeoplePage() {
   const everyone = viewerOf(state, access).everyone;
   const cur: Tab = tab ?? defaultTab(state, access);
   const pick = (t: Tab) => { setTab(t); history.replaceState(null, "", `/people?tab=${t}`); window.dispatchEvent(new Event("traqi:url")); };
+  // Always four tabs; Your Niche shows even before the church sets one up
   const items = [
     { key: "people" as Tab, label: "People" },
-    { key: "connect" as Tab, label: connectName(state.church.profile) },
+    { key: "connect" as Tab, label: `Your ${connectName(state.church.profile)}` },
     { key: "dept" as Tab, label: `Your ${w.department}` },
-    ...(nicheOn(state.church.profile) || access.isPastoral || access.isAdmin ? [{ key: "niche" as Tab, label: nicheName(state.church.profile) }] : []),
+    { key: "niche" as Tab, label: "Your Niche" },
   ];
+  const brief: Record<Tab, string | null> = {
+    people: null,
+    connect: `Connect with people in ${state.church.name} who live around you.`,
+    dept: `This is where the ${w.lower("department")} you serve in shows, with the people you serve with.`,
+    niche: `${nicheName(state.church.profile)}: meet people in ${state.church.name} who work in the same field as you.`,
+  };
   return (
     <div>
       <Tabs className="mb-5" value={cur} onChange={pick} items={items} />
       <div key={cur} className="rise">
-        {cur === "people" && (everyone ? <Everyone /> : <MemberPeople />)}
+        {brief[cur] && <p className="mb-4 text-[14.5px] text-ink-soft">{brief[cur]}</p>}
+        {cur === "people" && (everyone ? <Everyone /> : <MemberPeople onDept={() => pick("dept")} />)}
         {cur === "connect" && <ConnectTab />}
         {cur === "dept" && <DeptTab />}
         {cur === "niche" && <NicheTab />}
@@ -67,15 +76,28 @@ export default function PeoplePage() {
   );
 }
 
-/** Members and workers: find anyone, the key people, the church's line, and how others find you. */
-function MemberPeople() {
-  const { state } = useStore();
+/**
+ * Members and workers see only who they need: the pastors and the admin, their Connect group's lead,
+ * and (folded away) the leaders of their own department.
+ */
+function MemberPeople({ onDept }: { onDept: () => void }) {
+  const { state, me } = useStore();
+  const w = useWords();
   const key = useDirectory("key");
+  const group = me ? myConnect(state, me.id) : undefined;
+  const connect = useDirectory(group ? "connect" : null);
+  const depts = me ? myDepts(state, me.id) : [];
+  const dept = useDirectory(depts.length ? "dept" : null);
   const line = state.church.profile?.phone;
+  if (!me) return null;
+  const leadIds = new Set(state.circleMembers.filter((m) => group && m.circleId === group.id && m.status === "active" && m.role === "lead").map((m) => m.personId));
+  const top = [...key.list.filter((x) => x.rank <= 2), ...connect.list.filter((x) => leadIds.has(x.id))]
+    .filter((x, i, all) => x.id !== me.id && all.findIndex((y) => y.id === x.id) === i);
+  const deptLeads = dept.list.filter((x) => x.id !== me.id && x.rank <= 4);
   return (
     <div className="space-y-5">
-      <PageHeader title="People" sub={`Find people at ${state.church.name} by name, title, department, group, profession or skill.`} />
-      <DirectorySearch />
+      <PageHeader title="People" sub={`Your pastors${group ? `, your ${connectName(state.church.profile)} lead` : ""} and the admin.`} />
+      <DirectoryList list={top} loading={key.loading || connect.loading} error={key.error} empty="Nobody listed yet." />
       {line && (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line">
           <span className="min-w-0 flex-1"><b className="block">The church&apos;s line</b><span className="text-[14px] text-ink-soft">{line}</span></span>
@@ -83,7 +105,18 @@ function MemberPeople() {
           <a href={waLink(line, "Hello, ")} target="_blank" rel="noreferrer" className="rounded-xl bg-[#25d366] px-3.5 py-2 text-[14px] font-semibold text-white">WhatsApp</a>
         </div>
       )}
-      <section><h2 className="mb-2 font-display text-[17px] font-semibold">Pastors and key people</h2><DirectoryList {...key} empty="Nobody listed yet." /></section>
+      {depts.length > 0 && (
+        <details className="group rounded-2xl bg-surface p-4 ring-1 ring-line">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+            <span><b className="block">Your {w.department}</b><span className="text-[14px] text-ink-soft">{depts.map((g) => g.name).join(", ")}</span></span>
+            <ChevronDown size={18} className="shrink-0 text-muted transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="mt-3 space-y-3">
+            <DirectoryList list={deptLeads} loading={dept.loading} error={dept.error} empty={`No leaders listed for your ${w.lower("department")} yet.`} />
+            <Button onClick={onDept}>Open Your {w.department}</Button>
+          </div>
+        </details>
+      )}
       <MyDirectoryCard />
     </div>
   );
@@ -97,6 +130,7 @@ function DeptTab() {
   const r = useDirectory(scope);
   if (!access) return null;
   const heads = viewerOf(state, access).heads;
+  const inDept = myDepts(state, access.personId).length > 0 || heads;
   return (
     <div className="space-y-4">
       {heads && (
@@ -106,7 +140,8 @@ function DeptTab() {
           ))}
         </div>
       )}
-      {scope === "dept" && r.list.length <= 1 && !r.loading
+      {/* In a department or not comes from the groups list, so a slow or failed list never says "not in one" */}
+      {scope === "dept" && !inDept
         ? <p className="rounded-2xl bg-page px-4 py-6 text-center text-[14px] text-muted">You&apos;re not in a {w.lower("department")} yet. Ask to join one from Home.</p>
         : <DirectoryList {...r} />}
     </div>

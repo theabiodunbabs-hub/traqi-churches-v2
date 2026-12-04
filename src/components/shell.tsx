@@ -8,7 +8,7 @@ import {
   Megaphone, Plus, Banknote, Baby, Boxes, ScanLine, Sparkle, TrendingDown, Mail, MessageCircleHeart, Search, Settings2, Share, Trophy, HandHeart, Sparkles, Package, Sprout, Users, UserRound, X,
 } from "lucide-react";
 import { actionsFor } from "@/lib/funds";
-import { connectName, nicheOn } from "@/lib/directory";
+import { connectName } from "@/lib/directory";
 import { DirectoryList, useDirectory } from "./directory-list";
 import { decidesIssue, loansWaiting, waitsOn } from "@/lib/equipment";
 import { budgetsLabel, openTasksFor } from "@/lib/budgets";
@@ -94,7 +94,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     { key: "people", label: "People", icon: Users, items: [
       { href: "/people?tab=people", label: "Everyone", icon: Users, show: () => true },
       { href: "/people?tab=connect", label: connectName(state.church.profile), icon: Users, show: () => true },
-      ...(nicheOn(state.church.profile) ? [{ href: "/people?tab=niche", label: "Niche", icon: Users, show: () => true }] : []),
+      { href: "/people?tab=niche", label: "Niche", icon: Users, show: () => true },
       { href: "/messages", label: "Messages", icon: MessageCircle, show: (a) => !a.isMemberOnly },
     ] },
     { key: "follow", label: "Follow-up", icon: Sprout, items: [

@@ -73,6 +73,8 @@ export const isKeyPerson = (s: S, id: string) => holders(s, "lead", "pastor", "a
   || s.groups.some((g) => g.leaderIds.includes(id) && g.tags?.some((t) => t === "membership" || t === "followup"));
 /** A unit counts as its department. */
 const deptRoots = (s: S, id: string) => new Set(deptGroups(s).filter((g) => g.memberIds.includes(id) || g.leaderIds.includes(id)).map((g) => g.parentId ?? g.id));
+/** The departments someone serves in (a unit counts as its department), from the groups list, not the directory. */
+export const myDepts = (s: S, id: string) => { const r = deptRoots(s, id); return deptGroups(s).filter((g) => r.has(g.id)); };
 export const sharesDept = (s: S, a: string, b: string) => { const x = deptRoots(s, a); return [...deptRoots(s, b)].some((r) => x.has(r)); };
 export const sharesConnect = (s: S, a: string, b: string) => { const c = myConnect(s, a); return !!c && myConnect(s, b)?.id === c.id; };
 /** Heads a department or unit, or leads a Connect group or niche. */

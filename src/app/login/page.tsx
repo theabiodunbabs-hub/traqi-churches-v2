@@ -8,6 +8,7 @@ import { PERSONAS } from "@/lib/seed";
 import { STAGES_NOW, fullName } from "@/lib/format";
 import { Avatar, Button, Field, cx, inputCls } from "@/components/ui";
 import { LiveSignIn } from "@/components/auth";
+import { CONFIGURED, isLocalhost, switchLocalData } from "@/lib/supabase";
 
 export default function Login() {
   const { signIn, person, state, resetDemo, mode } = useStore();
@@ -110,12 +111,19 @@ export default function Login() {
  */
 function LocalNotice({ live }: { live: boolean }) {
   const [local, setLocal] = useState(false);
-  useEffect(() => { setLocal(["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)); }, []);
+  useEffect(() => { setLocal(isLocalhost()); }, []);
   if (!local) return null;
   return live ? (
     <div className="mt-5 rounded-2xl bg-good-soft px-4 py-3 text-[13.5px] text-good ring-1 ring-good/20">
-      <p className="font-semibold">Localhost, real data</p>
-      <p className="mt-0.5 text-ink-soft">You are signing in to your Supabase database. Type your own email and password, or a test login from <code className="rounded bg-surface px-1">traqi-demo-church-logins.json</code> (password <code className="rounded bg-surface px-1">Graceville@2026</code>), or use Google.</p>
+      <p className="font-semibold">Localhost, real accounts (same as the live site)</p>
+      <p className="mt-0.5 text-ink-soft">Continue with Google, or type your email and password. Test logins from <code className="rounded bg-surface px-1">traqi-demo-church-logins.json</code> work too (password <code className="rounded bg-surface px-1">Graceville@2026</code>).</p>
+      <button type="button" onClick={() => switchLocalData("demo")} className="mt-2 font-semibold text-brand underline underline-offset-2">Use the test data instead</button>
+    </div>
+  ) : CONFIGURED ? (
+    <div className="mt-5 rounded-2xl bg-glow-soft px-4 py-3 text-[13.5px] text-glow-ink ring-1 ring-glow/30" role="status">
+      <p className="font-semibold">Localhost, test data</p>
+      <p className="mt-0.5">Pick a person below. Nothing here touches your real database.</p>
+      <button type="button" onClick={() => switchLocalData("live")} className="mt-2 font-semibold text-brand underline underline-offset-2">Use real accounts (Google, email)</button>
     </div>
   ) : (
     <div className="mt-5 rounded-2xl bg-glow-soft px-4 py-3 text-[13.5px] text-glow-ink ring-1 ring-glow/30" role="status">

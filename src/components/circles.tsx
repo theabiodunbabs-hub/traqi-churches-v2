@@ -226,8 +226,9 @@ export function NicheTab() {
   const runs = runsNiches(state, access);
   if (!nicheOn(state.church.profile)) return (
     <div className="rounded-[24px] bg-page p-6 text-center ring-1 ring-line">
-      <p className="font-display text-[19px] font-semibold">{word} is off</p>
-      <p className="mt-1 text-[14px] text-ink-soft">Groups by field of work (Healthcare, Technology, Banking and more), with each person&apos;s role and skills.</p>
+      <p className="font-display text-[19px] font-semibold">{word}</p>
+      <p className="mt-1 text-[14px] text-ink-soft">Groups by field of work (Healthcare, Technology, Banking and more), where you meet others in your field, with each person&apos;s role.</p>
+      {!(access.isPastoral || access.isAdmin) && <p className="mt-2 text-[14px] text-muted">Your church hasn&apos;t set this up yet.</p>}
       {(access.isPastoral || access.isAdmin) && <Button variant="primary" className="mt-3" onClick={() => void setCircleSettings("niche", { on: true }).then(() => toast(`${word} is on`)).catch((e) => toast(e instanceof Error ? e.message : "That didn't work."))}>Switch it on</Button>}
     </div>
   );

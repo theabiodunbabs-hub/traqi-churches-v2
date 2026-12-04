@@ -285,3 +285,6 @@ begin
                             where k.church_id = c and k.kind = 'connect' and leads_circle(c, k.id) and (lower(p.location) like '%' || lower(a) || '%' or lower(a) like '%' || lower(trim(p.location)) || '%')))), '[]'::jsonb);
 end $$;
 grant execute on function connect_suggestions(uuid) to authenticated;
+
+-- Tell the API about the new functions straight away (otherwise: "Could not find the function public.people_directory")
+notify pgrst, 'reload schema';

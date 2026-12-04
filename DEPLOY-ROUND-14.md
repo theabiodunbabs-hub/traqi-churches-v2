@@ -4,6 +4,8 @@
 
 Supabase › **SQL Editor** › paste everything from `traqi-database-round-14.sql` › **Run**. It's safe to run again.
 
+**If People shows "Could not find the function public.people_directory"**, this step hasn't been run on that database yet (or was run before the latest copy). Run the file again: it ends by telling Supabase to reload its list of functions.
+
 **Run it right before the new code goes live.** It:
 - adds `circles` (Connect groups and Professional Niches), `circle_members` and `circle_links` (WhatsApp links, seen only by people who joined and the group's managers);
 - adds the guards: joining a niche is immediate, joining a Connect group waits for its lead, one Connect group per person, nobody makes themselves a lead;
@@ -24,8 +26,8 @@ To refresh the Graceville demo: run `traqi-remove-demo-church.sql`, then `traqi-
 
 ## 3. Test it (Graceville demo, password as before)
 
-1. Sign in as a **plain member**: People shows in the sidebar. The People tab lists the Lead Pastor first with a number, and other key people without one.
-2. Search "nurse", "media", "lead pastor" and "ogba connect": each finds people, without numbers you shouldn't see.
+1. Sign in as a **worker** who is in Ogba Connect: People shows in the sidebar. The People tab lists the pastors, the admin and the Ogba Connect lead (a pastor's number shows only if they switched on *Show my number*). *Your Department* is folded below; open it to see the department's leaders, then tap *Open Your Department*.
+2. In the search bar, search "nurse", "lead pastor" and "ogba connect": each finds people, without numbers you shouldn't see.
 3. Open **Connect** as a member with no group: the recommended group shows. Ask to join with a reason.
 4. Sign in as the **Ogba Connect lead** (Worker sign-in): the request shows on Home and in Connect, with the reason. Accept it; the member now sees the group's numbers and WhatsApp link.
 5. Sign in as a **head** (Choir): Your Department, Leaders and Entire Church switch; numbers show.
