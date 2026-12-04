@@ -17,7 +17,7 @@ import { fullName } from "./format";
 export type DirScope = "key" | "dept" | "connect" | "niche" | "leaders" | "church" | "search";
 export type DirEntry = {
   id: string; firstName: string; lastName: string; photo?: string;
-  /** 0 Lead Pastor, 1 pastor, 2 admin, 3 head or lead, 4 assistant, 5 worker, 6 member. */ rank: number;
+  /** Always this order: 0 Lead Pastor, 1 pastor, 2 admin, 3 head of department, 4 assistant or Connect/niche lead, 5 worker, 6 member. */ rank: number;
   key: boolean; titles: string[]; depts: string[]; connect?: string; niches: { name: string; role?: string }[]; skills?: string[]; phone?: string;
 };
 export type ConnectSuggestion = { personId: string; name: string; area: string; at?: string };
@@ -64,8 +64,9 @@ export function rankOf(s: S, id: string): number {
   if (holders(s, "lead").has(id)) return 0;
   if (holders(s, "pastor").has(id)) return 1;
   if (holders(s, "admin").has(id)) return 2;
-  if (deptGroups(s).some((g) => g.leaderIds.includes(id)) || s.circleMembers.some((m) => m.personId === id && m.status === "active" && m.role === "lead")) return 3;
-  if (s.groups.some((g) => g.assistants?.some((a) => a.personId === id)) || s.circleMembers.some((m) => m.personId === id && m.status === "active" && m.role === "assistant")) return 4;
+  // Heads of department come straight after the admin; Connect and niche leads after them
+  if (deptGroups(s).some((g) => g.leaderIds.includes(id))) return 3;
+  if (s.groups.some((g) => g.assistants?.some((a) => a.personId === id)) || s.circleMembers.some((m) => m.personId === id && m.status === "active" && (m.role === "lead" || m.role === "assistant"))) return 4;
   if (deptGroups(s).some((g) => g.memberIds.includes(id) || g.leaderIds.includes(id))) return 5;
   return 6;
 }

@@ -5,8 +5,9 @@ import { Check, MapPin, Pencil, Plus, Trash2, UserPlus, Users, X } from "lucide-
 import { useStore } from "@/lib/store";
 import { CONNECT_NAMES, JOIN_REASONS, NICHE_FIELDS, connectName, demoSuggestions, leadsCircle, managesCircle, myConnect, myNiches, nicheName, nicheOn, recommendConnect, runsConnect, runsNiches } from "@/lib/directory";
 import { fullName } from "@/lib/format";
-import type { Circle, CircleMember } from "@/lib/types";
-import { WhatsAppIcon } from "./care";
+import type { ChatLink, Circle, CircleMember } from "@/lib/types";
+import { allLinks, firstWhatsapp } from "@/lib/chat-links";
+import { ChatLinkButtons, ChatLinksEditor, readyLinks } from "./chat-links";
 import { DirectoryList, useDirectory } from "./directory-list";
 import { PickPerson } from "./equipment";
 import { Badge, Button, Field, Sheet, cx, inputCls, toast } from "./ui";
@@ -18,10 +19,11 @@ const memberId = (circleId: string, personId: string) => `${circleId}|${personId
 function useCircle(c: Circle | undefined) {
   const { state } = useStore();
   return useMemo(() => {
-    if (!c) return { members: [] as CircleMember[], pending: [] as CircleMember[], leads: [] as string[], link: undefined as string | undefined };
+    if (!c) return { members: [] as CircleMember[], pending: [] as CircleMember[], leads: [] as string[], links: [] as ChatLink[] };
     const all = state.circleMembers.filter((m) => m.circleId === c.id);
     return { members: all.filter((m) => m.status === "active"), pending: all.filter((m) => m.status === "pending"), leads: all.filter((m) => m.status === "active" && m.role === "lead").map((m) => m.personId),
-      link: state.circleLinks.find((l) => l.circleId === c.id)?.whatsapp };
+      // Only the group's people (and those who run it) receive these from the database
+      links: (() => { const l = state.circleLinks.find((y) => y.circleId === c.id); return allLinks(l?.links, l?.whatsapp); })() };
   }, [c, state.circleMembers, state.circleLinks]);
 }
 
@@ -94,9 +96,10 @@ function CircleCard({ c, onOpen }: { c: Circle; onOpen: () => void }) {
         {c.meeting && <span className="rounded-full bg-white/15 px-3 py-1">{c.meeting}</span>}
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
-        {x.link && <a href={x.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#25d366] px-3.5 py-2 text-[14px] font-semibold text-white"><WhatsAppIcon size={16} /> WhatsApp group</a>}
+        <ChatLinkButtons links={x.links} />
         <Button variant="light" onClick={onOpen}>Open</Button>
       </div>
+      {x.links.length > 0 && <p className="mt-2 text-[13px] text-white/75">Tap a group link to join the group chat.</p>}
     </div>
   );
 }
@@ -134,9 +137,11 @@ function JoinConnect({ onClose }: { onClose: () => void }) {
         <div role="radiogroup" aria-label={`${word} groups`} className="space-y-2">{ordered.map((g) => (
           <button type="button" role="radio" aria-checked={pick === g.id} key={g.id} onClick={() => setPick(g.id)} className={cx("w-full rounded-2xl p-3.5 text-left ring-1", pick === g.id ? "bg-brand-soft ring-2 ring-brand" : "bg-surface ring-line")}>
             <span className="flex items-center gap-2"><b>{g.name}</b>{g.id === rec?.id && <Badge tone="good">Recommended for you</Badge>}</span>
+            {g.description && <span className="mt-0.5 block text-[13.5px] text-ink-soft">{g.description}</span>}
             <span className="block text-[13px] text-muted">{(g.areas ?? []).join(", ")}{g.meeting ? ` · ${g.meeting}` : ""}</span>
           </button>
         ))}</div>
+        {groups.length > 0 && <p className="text-[13px] text-muted">Once the lead accepts you, the group&apos;s chat link (WhatsApp, Telegram or other) shows here so you can join it.</p>}
         {!groups.length && <p className="text-[14px] text-muted">There are no {word} groups yet. The admin has been told.</p>}
         {needsWhy && (
           <div>
@@ -305,8 +310,8 @@ function CircleSheet({ c, onClose }: { c: Circle; onClose: () => void }) {
       <div className="mb-4 flex flex-wrap gap-2 text-[13.5px]">
         {c.meeting && <span className="rounded-full bg-page px-3 py-1 ring-1 ring-line">{c.meeting}</span>}
         {(c.areas ?? []).length > 0 && <span className="rounded-full bg-page px-3 py-1 ring-1 ring-line">Areas: {(c.areas ?? []).join(", ")}</span>}
-        {x.link && <a href={x.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full bg-[#25d366] px-3 py-1 font-semibold text-white"><WhatsAppIcon size={14} /> WhatsApp group</a>}
       </div>
+      {x.links.length > 0 && <div className="mb-4"><p className="mb-1.5 text-[13.5px] font-medium">Join the group chat</p><ChatLinkButtons links={x.links} /></div>}
       <div className="mb-4 flex flex-wrap gap-2">
         {manages && <Button onClick={() => setEditing(true)}><Pencil size={14} /> Edit details</Button>}
         {manages && <Button onClick={() => setLead(true)}><Users size={14} /> Choose its lead</Button>}
@@ -348,16 +353,19 @@ function CircleMembers({ c }: { c: Circle }) {
 function CircleForm({ kind, c, onClose }: { kind: Circle["kind"]; c?: Circle; onClose: () => void }) {
   const { state, me, put, drop, newId } = useStore();
   const link = c ? state.circleLinks.find((l) => l.circleId === c.id) : undefined;
-  const [f, setF] = useState({ name: c?.name ?? "", description: c?.description ?? "", meeting: c?.meeting ?? "", list: (kind === "connect" ? c?.areas : c?.roles)?.join(", ") ?? "", whatsapp: link?.whatsapp ?? "" });
+  const [f, setF] = useState({ name: c?.name ?? "", description: c?.description ?? "", meeting: c?.meeting ?? "", list: (kind === "connect" ? c?.areas : c?.roles)?.join(", ") ?? "" });
+  const [links, setLinks] = useState<ChatLink[]>(() => allLinks(link?.links, link?.whatsapp));
   const taken = new Set(state.circles.filter((x) => x.kind === "niche").map((x) => x.name.toLowerCase()));
   if (!me) return null;
   const save = () => {
     if (f.name.trim().length < 2) return toast("Give it a name");
+    const ready = readyLinks(links);
+    if (ready.error) return toast(ready.error);
     const list = f.list.split(",").map((s) => s.trim()).filter(Boolean);
     const x: Circle = { ...(c ?? { id: newId(kind === "connect" ? "cn" : "nc"), kind, createdById: me.id, at: now() }), name: f.name.trim(), description: f.description.trim() || undefined, meeting: f.meeting.trim() || undefined,
       ...(kind === "connect" ? { areas: list } : { roles: list }) } as Circle;
     put("circles", x, `${c ? "updated" : "added"} ${x.name}`);
-    if (f.whatsapp.trim()) put("circleLinks", { id: x.id, circleId: x.id, whatsapp: f.whatsapp.trim() }, "");
+    if (ready.links.length) put("circleLinks", { id: x.id, circleId: x.id, links: ready.links, whatsapp: firstWhatsapp(ready.links) }, "");
     else if (link) drop("circleLinks", link.id, "");
     toast(c ? "Saved" : `${x.name} added`); onClose();
   };
@@ -366,10 +374,11 @@ function CircleForm({ kind, c, onClose }: { kind: Circle["kind"]; c?: Circle; on
       <div className="space-y-4">
         {kind === "niche" && !c && <div><p className="mb-2 text-[14px] font-medium">Start from a ready-made field</p><div className="flex flex-wrap gap-1.5">{NICHE_FIELDS.filter((n) => !taken.has(n.name.toLowerCase())).map((n) => <button type="button" key={n.name} onClick={() => setF({ ...f, name: n.name, list: n.roles.join(", ") })} className={cx("min-h-9 rounded-full px-3 text-[13px] ring-1", f.name === n.name ? "bg-deep text-white ring-deep" : "bg-surface ring-line")}>{n.name}</button>)}</div></div>}
         <Field label="Name"><input className={inputCls} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder={kind === "connect" ? "Obantoko Connect" : "Healthcare"} /></Field>
-        <Field label="About it (optional)"><textarea className={cx(inputCls, "min-h-16")} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder={kind === "connect" ? "Friends from Obantoko and Asero" : "Doctors, nurses and everyone in health"} /></Field>
+        <Field label="About" hint="A short line on who it's for and what you do together."><textarea className={cx(inputCls, "min-h-16")} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder={kind === "connect" ? "Friends from Obantoko and Asero" : "Doctors, nurses and everyone in health"} /></Field>
         <Field label="When it meets (optional)"><input className={inputCls} value={f.meeting} onChange={(e) => setF({ ...f, meeting: e.target.value })} placeholder="Wednesdays, 6:30 PM" /></Field>
         <Field label={kind === "connect" ? "Areas it covers (commas between them)" : "Roles in it (commas between them)"} hint={kind === "connect" ? "Used to recommend it to people who live there." : undefined}><input className={inputCls} value={f.list} onChange={(e) => setF({ ...f, list: e.target.value })} placeholder={kind === "connect" ? "Obantoko, Asero" : "Doctor, Nurse, Pharmacist"} /></Field>
-        <Field label="WhatsApp group link (optional)" hint="Only people who have joined see it."><input className={inputCls} inputMode="url" value={f.whatsapp} onChange={(e) => setF({ ...f, whatsapp: e.target.value })} placeholder="https://chat.whatsapp.com/…" /></Field>
+        <div><p className="mb-1 text-sm font-medium">Group links (optional)</p><p className="mb-2 text-[12.5px] text-muted">WhatsApp, Telegram or another platform. Only people who have joined see them.</p>
+          <ChatLinksEditor value={links} onChange={setLinks} /></div>
       </div>
     </Sheet>
   );

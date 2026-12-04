@@ -10,7 +10,7 @@ import { ChevronLeft, Pencil, Plus, Search, UserMinus, Users } from "lucide-reac
 import { useStore } from "@/lib/store";
 import { Avatar, Button, Empty, Field, Panel, PersonLink, Sheet, StageChip, Tabs, cx, inputCls, toast } from "@/components/ui";
 import { holdersOf } from "@/lib/metrics";
-import { AssistantsPanel, DeptExtras, DeptMeetings, FollowupPanel } from "@/components/department-extras";
+import { AssistantsPanel, DeptAboutCard, DeptExtras, DeptMeetings, FollowupPanel } from "@/components/department-extras";
 import { DownloadButton } from "@/components/download";
 import { EquipmentList } from "@/components/equipment";
 import { canDownloadGroup, departmentDownload } from "@/lib/exports";
@@ -159,12 +159,8 @@ export default function Department() {
         {g.tags?.includes("followup") && <div id="followup" className="lg:col-span-2"><FollowupPanel group={g} /></div>}
         <DeptMeetings group={g} canEdit={canManage || (!!me && !!g.assistants?.some((a) => a.personId === me.id))} />
         {usesAssistants(state) && <AssistantsPanel group={g} />}
-        {g.whatsapp && (
-          <a href={g.whatsapp} target="_blank" rel="noreferrer" className="flex items-center gap-3 self-start rounded-2xl bg-[#25D366]/12 p-4 ring-1 ring-[#25D366]/40">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-[#25D366] text-white"><Users size={18} /></span>
-            <span><span className="block font-medium">{g.name} WhatsApp group</span><span className="block text-[13px] text-muted">Open the group chat</span></span>
-          </a>
-        )}
+        {/* About and group links: for the people in it; the head or admin edits them */}
+        <DeptAboutCard group={g} className="self-start" />
       </div>
 
       </div>
@@ -240,7 +236,7 @@ function EditGroup({ group, members, onClose }: { group: Group; members: string[
         onClose();
       }}>
         <Field label="Name"><input className={inputCls} value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} /></Field>
-        <Field label="What it does"><textarea rows={2} className={inputCls} value={purpose} onChange={(e) => setPurpose(e.target.value)} /></Field>
+        <Field label="About" hint="A short line on what this department does."><textarea rows={2} className={inputCls} value={purpose} onChange={(e) => setPurpose(e.target.value)} /></Field>
         <Field label={group.kind === "unit" ? "Unit head" : "Department head"}>
           <select className={inputCls} value={leader} onChange={(e) => setLeader(e.target.value)}>
             <option value="">No one yet</option>

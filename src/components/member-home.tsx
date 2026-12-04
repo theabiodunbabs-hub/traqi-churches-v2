@@ -11,6 +11,7 @@ import { InviteAsks } from "./invite-bits";
 import { MyEvents } from "./my-events";
 import { ArrowRight, BookOpen, CalendarDays, CheckCircle2, ChevronRight, Clock, ExternalLink, Film, FolderOpen, Globe, HandHeart, HeartHandshake, Mic, Phone, Send, Sparkles, Ticket, Trophy, UserRound, Users, Mail, MessageCircleHeart, Check } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { firstWhatsapp } from "@/lib/chat-links";
 import { Avatar, Button, Sheet, cx, toast } from "./ui";
 import { kindOf } from "@/lib/journey";
 import { WhatsAppIcon } from "./care";
@@ -60,7 +61,9 @@ export function MemberHome() {
   const events = state.events.filter((e) => e.status === "published" && Date.parse(e.end) > now).sort((a, b) => a.start.localeCompare(b.start)).slice(0, 3);
   const live = events.find((e) => Date.parse(e.start) - 30 * 6e4 <= now && myRegs.some((r) => r.eventId === e.id));
   const b = daysToBirthday(me.birthday);
-  const showCommunity = !!profile?.whatsapp && (!unconfirmed || profile.whatsappForUnconfirmed);
+  // The church's WhatsApp: the first official WhatsApp group (People's header), else the older community link
+  const community = firstWhatsapp(profile?.official?.links ?? []) ?? (/^https?:/i.test(profile?.whatsapp ?? "") ? profile?.whatsapp : undefined);
+  const showCommunity = !!community && (!unconfirmed || profile?.whatsappForUnconfirmed);
   const deptLinks = serving.filter((g) => g.whatsapp);
   const prayers = state.prayers.filter((p) => p.personId === me.id);
   const prayedLately = prayers.filter((p) => p.prayed.some((x) => now - Date.parse(x.at) < 7 * 864e5));
@@ -74,7 +77,7 @@ export function MemberHome() {
   // Events only show when they need you: open for registration, or you're registered and it's coming
   const days = (iso: string) => Math.max(0, Math.ceil((Date.parse(iso) - now) / 864e5));
   const links = [
-    showCommunity && { href: profile!.whatsapp!, label: "Church WhatsApp", icon: "wa" as const },
+    showCommunity && { href: community!, label: "Church WhatsApp", icon: "wa" as const },
     ...deptLinks.map((g) => ({ href: g.whatsapp!, label: `${g.name} group`, icon: "wa" as const })),
     ...(profile?.resources ?? []).map((r) => ({ href: r.url, label: r.title, icon: RES_ICON[r.kind] ?? ExternalLink })),
   ].filter(Boolean) as { href: string; label: string; icon: "wa" | typeof Film }[];

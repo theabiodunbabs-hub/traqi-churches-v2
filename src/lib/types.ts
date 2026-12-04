@@ -1,3 +1,6 @@
+import type { ChatLink } from "./chat-links";
+export type { ChatLink } from "./chat-links";
+
 /** How someone's picture is framed on their invite: a circle, or a square with soft corners. */
 export type InviteFrame = "circle" | "square";
 /** A stage key from the church's own journey, e.g. "first_timer", "member", "certified". */
@@ -109,8 +112,10 @@ export type Group = {
   memberIds: string[];
   overseerId?: string; // pastor
   tags?: GroupTag[];
-  /** The department's own WhatsApp group. */
+  /** The department's own WhatsApp group (the first WhatsApp link in `links`, kept for older screens). */
   whatsapp?: string;
+  /** Round 14: the department's group links (WhatsApp, Telegram or other), for its members. Edited by the head or the admin. */
+  links?: ChatLink[];
   /** Assistants the head appoints, each with a title and what they may do. */
   assistants?: Assistant[];
   /** What this church calls the head, e.g. "Head Usher" or "Choir Coordinator". Always counted as the head. */
@@ -679,7 +684,8 @@ export type CircleMember = {
   at: string; decidedById?: string;
 };
 /** A group's WhatsApp link: only for the people in it and those who run it. */
-export type CircleLink = { id: string; circleId: string; whatsapp: string };
+/** Only the group's members and those who run it can read these. `whatsapp` is the first WhatsApp link, kept for older screens. */
+export type CircleLink = { id: string; circleId: string; whatsapp?: string; links?: ChatLink[] };
 /** How fund requests flow. Set by the pastor or finance lead. */
 export type FinanceSetup = {
   route: 1 | 2 | 3;
@@ -746,6 +752,8 @@ export type ChurchProfile = {
   buildingPhoto?: string;
   /** The church-wide WhatsApp community, and whether people not yet confirmed can see it. */
   whatsapp?: string; whatsappForUnconfirmed?: boolean;
+  /** Round 14: the church's official group links, shown at the top of People. Set by the pastorate or the admin. */
+  official?: { links?: ChatLink[] };
   resources?: Resource[];
   /** A sermon the admin pins for everyone; otherwise the latest from the YouTube channel. */
   pinnedMessage?: { title: string; url: string; thumb?: string };

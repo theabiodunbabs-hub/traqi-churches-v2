@@ -50,6 +50,11 @@ export function buildMore({ people, groups, P, cases, dayISO, stampISO }: Input)
     directions: "Off Ogba Road, opposite the filling station. Look for the white gate with the blue Heirs Church sign.",
     level: "growing", journey: defaultJourney("class_first"),
     whatsapp: "https://chat.whatsapp.com/heirs-community", whatsappForUnconfirmed: false,
+    // The church's official groups, at the top of People
+    official: { links: [
+      { id: "of-wa", platform: "whatsapp", url: "https://chat.whatsapp.com/heirs-community", label: "Heirs Church Official" },
+      { id: "of-tg", platform: "telegram", url: "https://t.me/heirschurch", label: "Heirs Church Announcements" },
+    ] },
     resources: [
       { id: "r1", title: "Sermons on YouTube", url: "https://youtube.com/@heirschurch", kind: "youtube" },
       { id: "r2", title: "Messages on Telegram", url: "https://t.me/heirschurch", kind: "telegram" },
@@ -531,7 +536,10 @@ export function buildMore({ people, groups, P, cases, dayISO, stampISO }: Input)
   const SKILLS: Record<string, string[]> = { "Software developer": ["web development", "project management"], Accountant: ["Excel", "bookkeeping"], Banker: ["financial planning"], Nurse: ["first aid", "patient care"], Teacher: ["public speaking", "lesson planning"], "Fashion designer": ["tailoring"], Lawyer: ["contracts"] };
   adults.forEach((p) => { if (SKILLS[p.occupation ?? ""]) p.skills = SKILLS[p.occupation!]; });
   const media = adults.find((p) => p.id === P.media.id); if (media) media.skills = ["video editing", "photography", "project management"];
-  const circleLinks: CircleLink[] = [{ id: "cn-ogba", circleId: "cn-ogba", whatsapp: "https://chat.whatsapp.com/ogba-connect" }, { id: "cn-lekki", circleId: "cn-lekki", whatsapp: "https://chat.whatsapp.com/lekki-connect" }];
+  const circleLinks: CircleLink[] = [
+    { id: "cn-ogba", circleId: "cn-ogba", whatsapp: "https://chat.whatsapp.com/ogba-connect", links: [{ id: "l1", platform: "whatsapp", url: "https://chat.whatsapp.com/ogba-connect" }, { id: "l2", platform: "telegram", url: "https://t.me/ogbaconnect", label: "Ogba Connect prayer line" }] },
+    { id: "cn-lekki", circleId: "cn-lekki", whatsapp: "https://chat.whatsapp.com/lekki-connect", links: [{ id: "l1", platform: "whatsapp", url: "https://chat.whatsapp.com/lekki-connect" }] },
+  ];
   // Pastor Femi shows his number to members; the admin doesn't
   const leadP = adults.find((p) => p.id === P.lead.id); if (leadP) leadP.prefs = { ...(leadP.prefs ?? {}), showNumber: true };
 

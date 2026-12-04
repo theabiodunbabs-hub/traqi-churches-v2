@@ -161,7 +161,7 @@ const personRow = (p: Person, c: string): Row => ({
 const groupRow = (g: Group, c: string): Row => ({
   id: g.id, church_id: c, name: g.name, kind: g.kind, purpose: nul(g.purpose), parent_id: nul(g.parentId),
   supervisor_id: nul(g.supervisorId), overseer_id: nul(g.overseerId), tags: g.tags ?? [], branch_id: nul(g.branchId),
-  extra: { whatsapp: g.whatsapp, assistants: g.assistants ?? [], requiresStage: g.requiresStage, requiresClassId: g.requiresClassId, followup: g.followup, meetings: g.meetings ?? [], headTitle: g.headTitle },
+  extra: { whatsapp: g.whatsapp, links: g.links ?? [], assistants: g.assistants ?? [], requiresStage: g.requiresStage, requiresClassId: g.requiresClassId, followup: g.followup, meetings: g.meetings ?? [], headTitle: g.headTitle },
 });
 const roleRow = (r: Role, c: string): Row => ({ id: r.id, church_id: c, key: r.key, name: r.name, description: nul(r.description), level: r.level, is_default: r.isDefault, permissions: r.permissions });
 const assignmentRow = (a: RoleAssignment, c: string): Row => ({
@@ -530,7 +530,7 @@ export async function connectSuggestions(church: string) {
   const { data } = await db().rpc("connect_suggestions", { c: church });
   return (data as ConnectSuggestion[]) ?? [];
 }
-export async function setCircleSettings(church: string, kind: "connect" | "niche", patch: Record<string, unknown>) {
+export async function setCircleSettings(church: string, kind: "connect" | "niche" | "official", patch: Record<string, unknown>) {
   const { error } = await db().rpc("set_circle_settings", { c: church, p_kind: kind, p_patch: patch });
   if (error) throw new Error(error.message);
 }

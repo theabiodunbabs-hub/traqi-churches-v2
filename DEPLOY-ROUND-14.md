@@ -23,6 +23,7 @@ To refresh the Graceville demo: run `traqi-remove-demo-church.sql`, then `traqi-
 - **Connect**: the church names it (Cell, Cluster, Home Fellowship and others), leads accept requests with the reason, members see each other's numbers, the WhatsApp link shows after joining. From a member's address Traqi recommends a group and tells the member, the admin and the lead.
 - **Professional Niche**: switched on by a pastor or the admin, renameable, ready-made fields, several niches each with a role.
 - **Connect Lead** and **Niche Lead** are ready-made roles under Add role.
+- **Group links**: the church's official groups at the top of People (the pastorate or the admin adds them with Edit); Connect groups, niches and departments each have an About and group links. Choose WhatsApp, Telegram or Other (name it, e.g. Instagram); each shows with its logo, and only people in that group or department see its links.
 
 ## 3. Test it (Graceville demo, password as before)
 
@@ -33,3 +34,6 @@ To refresh the Graceville demo: run `traqi-remove-demo-church.sql`, then `traqi-
 5. Sign in as a **head** (Choir): Your Department, Leaders and Entire Church switch; numbers show.
 6. Sign in as the **Lead Pastor** or **Admin**: rename Connect (for example to Cell), switch the niche on or off, add a field, choose Niche Leads.
 7. As any member, open **Niche**, join Healthcare as "Nurse", then search "nurse".
+8. As the **Admin** or a **pastor**, open People: tap **Edit** on the official groups, add a Telegram link and an Instagram link (Other, named Instagram), save; a member sees them at the top of People.
+9. As a **head**, open People › Your Department › **Edit**: write the About and add the department's WhatsApp group. A member of that department sees it; someone outside doesn't.
+10. As the **Ogba Connect lead**, open the group › Edit details: add a Telegram link. A member who joined sees both buttons; someone who only asked doesn't.

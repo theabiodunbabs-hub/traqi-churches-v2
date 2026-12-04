@@ -145,30 +145,32 @@ drop trigger if exists circle_link_guard on circle_links;
 create trigger circle_link_guard before insert or update on circle_links for each row execute function circle_link_guard();
 
 -- What the church calls them, whether niches are on, and who leads them. Changed by whoever runs them (not only the admin).
+-- 'official': the church's official group links (WhatsApp, Telegram, others), set by the pastorate or the admin.
 create or replace function set_circle_settings(c uuid, p_kind text, p_patch jsonb) returns void
 language plpgsql security definer set search_path = public as $$
 begin
   if p_kind = 'connect' and not runs_connect(c) then raise exception 'Only the pastorate, the admin or whoever sets up groups can change this'; end if;
   if p_kind = 'niche' and not runs_niches(c) then raise exception 'Only the pastorate, the admin or a Niche Lead can change this'; end if;
   if p_kind = 'niche' and p_patch ? 'leadIds' and not (is_pastor(c) or my_person(c) in (select church_role_people(c, array['admin']))) then raise exception 'The pastor or the admin chooses the Niche Leads'; end if;
-  if p_kind not in ('connect', 'niche') then raise exception 'Unknown setting'; end if;
+  if p_kind = 'official' and not (is_pastor(c) or my_person(c) in (select church_role_people(c, array['admin']))) then raise exception 'Only the pastorate or the admin can change the church''s group links'; end if;
+  if p_kind not in ('connect', 'niche', 'official') then raise exception 'Unknown setting'; end if;
   update churches set profile = jsonb_set(coalesce(profile, '{}'::jsonb), array[p_kind], coalesce(profile->p_kind, '{}'::jsonb) || (p_patch - 'unused')) where id = c;
-  insert into activity_log (church_id, actor_id, action) values (c, my_person(c), 'changed the ' || case p_kind when 'connect' then 'Connect' else 'Professional Niche' end || ' settings');
+  insert into activity_log (church_id, actor_id, action) values (c, my_person(c), case p_kind when 'official' then 'changed the church''s group links' else 'changed the ' || case p_kind when 'connect' then 'Connect' else 'Professional Niche' end || ' settings' end);
 end $$;
 grant execute on function set_circle_settings(uuid, text, jsonb) to authenticated;
 
 -- ---------- The directory ----------
--- Lead Pastor, pastors, admin, heads, assistants, workers, members
+-- Always in this order: the pastorate (Lead Pastor, then pastors), the admin, heads of department,
+-- then Connect and niche leads and assistants, workers, members
 create or replace function dir_rank(c uuid, p uuid) returns int
 language sql stable security definer set search_path = public as $$
   select case
     when p in (select church_role_people(c, array['lead'])) then 0
     when p in (select church_role_people(c, array['pastor'])) then 1
     when p in (select church_role_people(c, array['admin'])) then 2
-    when exists (select 1 from group_members gm join groups g on g.id = gm.group_id where gm.church_id = c and gm.person_id = p and gm.is_leader and not ('family' = any (g.tags)))
-      or exists (select 1 from circle_members m where m.church_id = c and m.person_id = p and m.status = 'active' and m.role = 'lead') then 3
+    when exists (select 1 from group_members gm join groups g on g.id = gm.group_id where gm.church_id = c and gm.person_id = p and gm.is_leader and not ('family' = any (g.tags))) then 3
     when exists (select 1 from groups g, jsonb_array_elements(coalesce(g.extra->'assistants', '[]'::jsonb)) a where g.church_id = c and a->>'personId' = p::text)
-      or exists (select 1 from circle_members m where m.church_id = c and m.person_id = p and m.status = 'active' and m.role = 'assistant') then 4
+      or exists (select 1 from circle_members m where m.church_id = c and m.person_id = p and m.status = 'active' and m.role in ('lead', 'assistant')) then 4
     when exists (select 1 from group_members gm join groups g on g.id = gm.group_id where gm.church_id = c and gm.person_id = p and not ('family' = any (g.tags))) then 5
     else 6 end
 $$;

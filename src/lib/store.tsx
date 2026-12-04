@@ -23,7 +23,7 @@ import type { AssistantPerm, Branch, CareNote, Church, ChurchProfile, Contact, E
  * Demo data layer. Every action here maps to a Supabase call once the
  * database is connected; the shapes match supabase/migrations.
  */
-const DATA_KEY = "traqi-demo-v11";
+const DATA_KEY = "traqi-demo-v12";
 const USER_KEY = "traqi-demo-user";
 
 export type NewPerson = Pick<Person, "firstName" | "lastName" | "gender" | "phone"> & Partial<Person>;
@@ -118,7 +118,8 @@ type Store = {
   /** The committee and editors correct who invited someone (undefined: nobody). */
   correctInviter: (regId: string, person?: { id: string; name: string }) => Promise<void>;
   /** What the church calls its Connect groups, whether niches are on, and the Niche Leads. */
-  setCircleSettings: (kind: "connect" | "niche", patch: Record<string, unknown>) => Promise<void>;
+  /** connect and niche: names and switches; official: the church's group links (pastorate or admin). */
+  setCircleSettings: (kind: "connect" | "niche" | "official", patch: Record<string, unknown>) => Promise<void>;
   /** I've shared my invite for this event: my picture is on for it, unless I've already chosen. Nothing without a picture. */
   shareFace: (e: { id: string; slug: string }) => void;
   /** Switch my picture on or off for one event's invite. */
@@ -339,7 +340,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           });
           return;
         }
-        setState((s) => log({ ...s, church: { ...s.church, profile: { ...(s.church.profile ?? DEFAULT_PROFILE()), [kind]: { ...(s.church.profile?.[kind] ?? {}), ...patch } } } }, actor, `changed the ${kind === "connect" ? "Connect" : "Professional Niche"} settings`));
+        setState((s) => log({ ...s, church: { ...s.church, profile: { ...(s.church.profile ?? DEFAULT_PROFILE()), [kind]: { ...(s.church.profile?.[kind] ?? {}), ...patch } } } }, actor, `${kind === "official" ? "changed the church's group links" : `changed the ${kind === "connect" ? "Connect" : "Professional Niche"} settings`}`));
       },
       shareFace: (e) => {
         if (!me?.photo || state.inviteFaces[faceKey(me.id, e.id)] !== undefined) return;

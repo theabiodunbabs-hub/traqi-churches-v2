@@ -7,7 +7,9 @@ import { followSettings, followTeam, isFollowLead, teamLoad } from "@/lib/metric
 import { fullName } from "@/lib/format";
 import { meetingMode, nextDate, rsvpId, rsvpsFor } from "@/lib/event-mgmt";
 import { Avatar, Button, Field, FieldGroup, Panel, Sheet, Toggle, cx, inputCls, toast } from "./ui";
-import type { Assistant, AssistantPerm, DeptMeeting, Group } from "@/lib/types";
+import type { Assistant, AssistantPerm, ChatLink, DeptMeeting, Group } from "@/lib/types";
+import { allLinks, firstWhatsapp } from "@/lib/chat-links";
+import { ChatLinkButtons, ChatLinksEditor, readyLinks } from "./chat-links";
 
 export const ASSISTANT_PERMS: { key: AssistantPerm; label: string; hint: string; followupOnly?: boolean; only?: string[] }[] = [
   { key: "people.edit", label: "Update people's details", hint: "Edit details of people in this department" },
@@ -214,15 +216,73 @@ function HandOver({ fromId, onClose, onDone, handOver }: { fromId: string; onClo
   );
 }
 
-/** Extra department settings: WhatsApp group and joining requirements. */
+/** The department's group links in its settings: edit, then save. */
+function DeptLinksField({ group: g, onChange }: { group: Group; onChange: (patch: Partial<Group>) => void }) {
+  const [links, setLinks] = useState<ChatLink[]>(() => allLinks(g.links, g.whatsapp));
+  const save = () => { const r = readyLinks(links); if (r.error) return toast(r.error); onChange({ links: r.links, whatsapp: firstWhatsapp(r.links) }); setLinks(r.links); toast("Group links saved"); };
+  return (
+    <div>
+      <p className="mb-1 text-sm font-medium">Group links</p>
+      <p className="mb-2 text-[12.5px] text-muted">WhatsApp, Telegram or another platform. Only people in this department see them.</p>
+      <ChatLinksEditor value={links} onChange={setLinks} labelHint={`Name (optional), e.g. ${g.name} team`} />
+      <Button variant="primary" className="mt-2" onClick={save}>Save group links</Button>
+    </div>
+  );
+}
+
+/**
+ * A department's About and group links, for the people in it (and the head or admin, who can edit both).
+ * Shown on the department's page and on People › Your Department.
+ */
+export function DeptAboutCard({ group: g, className }: { group: Group; className?: string }) {
+  const { state, me, access, updateGroup } = useStore();
+  const [editing, setEditing] = useState(false);
+  const [about, setAbout] = useState(g.purpose ?? "");
+  const [links, setLinks] = useState<ChatLink[]>([]);
+  if (!me || !access) return null;
+  const parent = state.groups.find((x) => x.id === g.parentId);
+  const inIt = [g, parent].some((x) => x && (x.memberIds.includes(me.id) || x.leaderIds.includes(me.id)));
+  const canEdit = access.can("groups.manage", { groupId: g.id });
+  if (!inIt && !canEdit) return null;
+  const shown = allLinks(g.links, g.whatsapp);
+  const open = () => { setAbout(g.purpose ?? ""); setLinks(shown); setEditing(true); };
+  const save = () => {
+    const r = readyLinks(links); if (r.error) return toast(r.error);
+    updateGroup(g.id, { purpose: about.trim(), links: r.links, whatsapp: firstWhatsapp(r.links) });
+    toast("Saved"); setEditing(false);
+  };
+  return (
+    <div className={cx("rounded-2xl bg-surface p-4 ring-1 ring-line", className)}>
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-[17px] font-semibold">{g.name}</p>
+          <p className="mt-0.5 text-[14px] text-ink-soft">{g.purpose?.trim() || (canEdit ? "Add a short about for this department." : "")}</p>
+        </div>
+        {canEdit && <Button onClick={open}><Pencil size={14} /> Edit</Button>}
+      </div>
+      {shown.length > 0
+        ? <ChatLinkButtons className="mt-3" links={shown} />
+        : canEdit && <p className="mt-3 text-[13.5px] text-muted">No group link yet. Add the department&apos;s WhatsApp or Telegram group so its people can join.</p>}
+      {editing && (
+        <Sheet open onClose={() => setEditing(false)} title={`About ${g.name}`} footer={<Button variant="primary" className="w-full py-3" onClick={save}>Save</Button>}>
+          <div className="space-y-4">
+            <Field label="About" hint="A short line on what this department does."><textarea rows={3} className={inputCls} value={about} onChange={(e) => setAbout(e.target.value)} /></Field>
+            <div><p className="mb-1 text-sm font-medium">Group links</p><p className="mb-2 text-[12.5px] text-muted">Only people in this department see them.</p>
+              <ChatLinksEditor value={links} onChange={setLinks} labelHint={`Name (optional), e.g. ${g.name} team`} /></div>
+          </div>
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
+/** Extra department settings: group links and joining requirements. */
 export function DeptExtras({ group: g, onChange }: { group: Group; onChange: (patch: Partial<Group>) => void }) {
   const { state } = useStore();
   const programmes = state.programmes ?? [];
   return (
     <div className="space-y-4">
-      <Field label="WhatsApp group link" hint="Members of this department see a Join button.">
-        <input className={inputCls} inputMode="url" placeholder="https://chat.whatsapp.com/…" defaultValue={g.whatsapp ?? ""} onBlur={(e) => onChange({ whatsapp: e.target.value.trim() || undefined })} />
-      </Field>
+      <DeptLinksField group={g} onChange={onChange} />
       <Field label="Before joining, people must have finished" hint="Optional. People who haven't can still ask, and you decide.">
         <select className={inputCls} defaultValue={g.requiresClassId ?? ""} onChange={(e) => onChange({ requiresClassId: e.target.value || undefined })}>
           <option value="">Nothing in particular</option>

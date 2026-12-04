@@ -19,8 +19,12 @@ import { Tabs } from "@/components/ui";
 import { useWords } from "@/components/theme";
 import { ConnectTab, NicheTab } from "@/components/circles";
 import { DirectoryList, MyDirectoryCard, useDirectory } from "@/components/directory-list";
-import { connectName, defaultTab, myConnect, myDepts, nicheName, searchTextOf, viewerOf } from "@/lib/directory";
-import { ChevronDown } from "lucide-react";
+import { connectName, defaultTab, myConnect, myDepts, nicheName, rankOf, searchTextOf, viewerOf } from "@/lib/directory";
+import { ChevronDown, Pencil, Plus } from "lucide-react";
+import { DeptAboutCard } from "@/components/department-extras";
+import { ChatLinkButtons, ChatLinksEditor, readyLinks } from "@/components/chat-links";
+import { allLinks } from "@/lib/chat-links";
+import type { ChatLink } from "@/lib/types";
 import { telLink, waLink } from "@/lib/format";
 
 type Tab = "people" | "connect" | "dept" | "niche";
@@ -67,12 +71,57 @@ export default function PeoplePage() {
       <Tabs className="mb-5" value={cur} onChange={pick} items={items} />
       <div key={cur} className="rise">
         {brief[cur] && <p className="mb-4 text-[14.5px] text-ink-soft">{brief[cur]}</p>}
+        {cur === "people" && <OfficialGroups />}
         {cur === "people" && (everyone ? <Everyone /> : <MemberPeople onDept={() => pick("dept")} />)}
         {cur === "connect" && <ConnectTab />}
         {cur === "dept" && <DeptTab />}
         {cur === "niche" && <NicheTab />}
       </div>
     </div>
+  );
+}
+
+/**
+ * The top of People: the church's official groups (WhatsApp, Telegram or others), for everyone in the church.
+ * The pastorate and the admin add and change them here.
+ */
+function OfficialGroups() {
+  const { state, access, me, setCircleSettings } = useStore();
+  const [editing, setEditing] = useState(false);
+  const [links, setLinks] = useState<ChatLink[]>([]);
+  const [busy, setBusy] = useState(false);
+  if (!access || !me) return null;
+  const profile = state.church.profile;
+  const shown = profile?.official?.links ?? [];
+  const canEdit = access.isPastoral || access.isAdmin;
+  // People who joined through Traqi search see them only if the church allows it (as with the WhatsApp community link)
+  if (isUnconfirmed(me) && !profile?.whatsappForUnconfirmed && !canEdit) return null;
+  if (!shown.length && !canEdit) return null;
+  const open = () => { setLinks(profile?.official?.links ?? allLinks(undefined, profile?.whatsapp)); setEditing(true); };
+  const save = async () => {
+    const r = readyLinks(links); if (r.error) return toast(r.error);
+    setBusy(true);
+    try { await setCircleSettings("official", { links: r.links }); toast("Saved"); setEditing(false); }
+    catch (e) { toast(e instanceof Error ? e.message : "That didn't save. Try again."); }
+    finally { setBusy(false); }
+  };
+  return (
+    <section className="mb-5 rounded-[24px] bg-surface p-4 ring-1 ring-line md:p-5">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="font-display text-[18px] font-semibold">{state.church.name}&apos;s official groups</h2>
+          <p className="mt-0.5 text-[14px] text-ink-soft">{shown.length ? "Join the church's groups to get news and stay in touch." : "Add the church's official WhatsApp, Telegram or other group links. Everyone in the church will see them here."}</p>
+        </div>
+        {canEdit && <Button onClick={open}>{shown.length ? <><Pencil size={14} /> Edit</> : <><Plus size={14} /> Add links</>}</Button>}
+      </div>
+      <ChatLinkButtons className="mt-3" links={shown} />
+      {editing && (
+        <Sheet open onClose={() => setEditing(false)} title="The church's official groups" footer={<Button variant="primary" className="w-full py-3" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save"}</Button>}>
+          <p className="mb-3 text-[14px] text-ink-soft">Everyone in {state.church.name} sees these at the top of People. Choose WhatsApp, Telegram or Other for each.</p>
+          <ChatLinksEditor value={links} onChange={setLinks} labelHint={`Name, e.g. ${state.church.name} Official`} />
+        </Sheet>
+      )}
+    </section>
   );
 }
 
@@ -91,12 +140,14 @@ function MemberPeople({ onDept }: { onDept: () => void }) {
   const line = state.church.profile?.phone;
   if (!me) return null;
   const leadIds = new Set(state.circleMembers.filter((m) => group && m.circleId === group.id && m.status === "active" && m.role === "lead").map((m) => m.personId));
-  const top = [...key.list.filter((x) => x.rank <= 2), ...connect.list.filter((x) => leadIds.has(x.id))]
-    .filter((x, i, all) => x.id !== me.id && all.findIndex((y) => y.id === x.id) === i);
+  // The pastorate first, then the admin, then heads of department, then the Connect lead
+  const top = [...key.list.filter((x) => x.rank <= 3), ...connect.list.filter((x) => leadIds.has(x.id))]
+    .filter((x, i, all) => x.id !== me.id && all.findIndex((y) => y.id === x.id) === i)
+    .sort((a, b) => a.rank - b.rank || a.firstName.localeCompare(b.firstName));
   const deptLeads = dept.list.filter((x) => x.id !== me.id && x.rank <= 4);
   return (
     <div className="space-y-5">
-      <PageHeader title="People" sub={`Your pastors${group ? `, your ${connectName(state.church.profile)} lead` : ""} and the admin.`} />
+      <PageHeader title="People" />
       <DirectoryList list={top} loading={key.loading || connect.loading} error={key.error} empty="Nobody listed yet." />
       {line && (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line">
@@ -131,8 +182,11 @@ function DeptTab() {
   if (!access) return null;
   const heads = viewerOf(state, access).heads;
   const inDept = myDepts(state, access.personId).length > 0 || heads;
+  // Each department I serve in (a unit shows as itself): its About and group links
+  const serving = state.groups.filter((g) => !g.tags?.includes("family") && (g.memberIds.includes(access.personId) || g.leaderIds.includes(access.personId)));
   return (
     <div className="space-y-4">
+      {serving.map((g) => <DeptAboutCard key={g.id} group={g} />)}
       {heads && (
         <div className="grid grid-cols-3 gap-1 rounded-2xl bg-page p-1 ring-1 ring-line" role="tablist" aria-label="Who to show">
           {([["dept", `Your ${w.department}`], ["leaders", "Leaders"], ["church", "Entire Church"]] as const).map(([k, l]) => (
@@ -185,7 +239,10 @@ function Everyone() {
     .filter((p) => dept === "all" || state.groups.some((g) => (g.id === dept || g.parentId === dept) && g.memberIds.includes(p.id)))
     // By name, phone or area, and now by title, department, group, profession or skill too
     .filter((p) => !q || q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => `${p.firstName} ${p.lastName} ${p.phone} ${p.location ?? ""} ${findText(p.id)}`.toLowerCase().includes(w)))
-    .sort((a, b) => a.firstName.localeCompare(b.firstName));
+    // The pastorate first, then the admin, then heads of department, then everyone else by name
+    .map((p) => ({ p, r: rankOf(state, p.id) }))
+    .sort((a, b) => a.r - b.r || a.p.firstName.localeCompare(b.p.firstName))
+    .map((x) => x.p);
 
   // A person's titles, departments, groups and skills, for the search box
   function findText(id: string) { const p = state.people.find((x) => x.id === id); return p && access ? searchTextOf(state, p) : ""; }

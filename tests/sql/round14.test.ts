@@ -79,6 +79,14 @@ describe("Connect groups and niches", () => {
     await as(db, login(A.nurse), (x) => x("select set_circle_settings($1, 'niche', '{\"name\":\"Careers\"}')", [CH]));
     expect((await one<{ p: any }>(db, "select profile p from churches where id = $1", [CH])).p).toMatchObject({ connect: { name: "Cell" }, niche: { on: true, name: "Careers", leadIds: [A.nurse] } });
   });
+  it("the church's official group links: the pastorate and the admin set them, nobody else", async () => {
+    const links = JSON.stringify({ links: [{ id: "a", platform: "telegram", url: "https://t.me/church", label: "News" }] });
+    await as(db, login(A.lead), (x) => x("select set_circle_settings($1, 'official', $2::jsonb)", [CH, links]));
+    await as(db, login(A.admin), (x) => x("select set_circle_settings($1, 'official', $2::jsonb)", [CH, links]));
+    await expect(as(db, login(A.member), (x) => x("select set_circle_settings($1, 'official', $2::jsonb)", [CH, links]))).rejects.toThrow(/pastorate or the admin/);
+    await expect(as(db, login(A.nurse), (x) => x("select set_circle_settings($1, 'official', $2::jsonb)", [CH, links]))).rejects.toThrow(/pastorate or the admin/); // a Niche Lead
+    expect((await one<{ p: any }>(db, "select profile p from churches where id = $1", [CH])).p.official.links[0]).toMatchObject({ platform: "telegram", url: "https://t.me/church" });
+  });
 });
 
 describe("the directory", () => {
@@ -107,7 +115,7 @@ describe("the directory", () => {
     const all = await dir("head", "church");
     expect(all.every((x: any) => x.phone)).toBe(true);
     expect(names(all)).not.toContain("Child"); expect(names(all)).not.toContain("Other");
-    expect(names(await dir("cLead", "leaders"))).toEqual(["Lead", "Keyshow", "Admin", "Clead", "Head"]);
+    expect(names(await dir("cLead", "leaders"))).toEqual(["Lead", "Keyshow", "Admin", "Head", "Clead"]); // the pastorate, the admin, heads of department, then Connect leads
   });
   it("everyone can search by title, department, Connect, niche role and skill; no numbers they may not have", async () => {
     expect(names(await dir("member", "search", "associate pastor"))).toEqual(["Keyshow"]);
