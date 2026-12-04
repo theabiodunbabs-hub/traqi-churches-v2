@@ -34,10 +34,12 @@ export default function Department() {
     const units = state.groups.filter((u) => u.parentId === g.id);
     const supervised = state.groups.filter((u) => u.supervisorId === g.id);
     const ids = [...new Set([...g.memberIds, ...units.flatMap((u) => u.memberIds)])];
+    // Counted from the membership list: on the live site a worker can't read everyone's record
+    const count = new Set([...ids, ...g.leaderIds, ...units.flatMap((u) => u.leaderIds)]).size;
     const members = ids.map((m) => person(m)!).filter(Boolean);
     const unitOf = (pid: string) => units.find((u) => u.memberIds.includes(pid))?.name;
     const birthdays = members.filter((m) => { const d = daysToBirthday(m.birthday); return d !== null && d <= 30; });
-    return { units, supervised, members, unitOf, birthdays, quiet: goneQuiet(members) };
+    return { units, supervised, members, count, unitOf, birthdays, quiet: goneQuiet(members) };
   }, [g, state.groups, person]);
 
   if (!access) return null;
@@ -86,7 +88,7 @@ export default function Department() {
       </header>
 
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Tile n={data.members.length} label="people serving" />
+        <Tile n={data.count} label="people serving" />
         <Tile n={g.leaderIds.length} label={g.leaderIds.length === 1 ? "leader" : "leaders"} />
         <Tile n={data.quiet.length} label="gone quiet" warn={data.quiet.length > 0} />
         <Tile n={data.birthdays.length} label="birthdays in 30 days" glow />

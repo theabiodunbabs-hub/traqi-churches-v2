@@ -5,7 +5,7 @@
 
 **Follow every person from their first visit to leadership, and give every pastor a clear view of the people in their care.**
 
-![Version](https://img.shields.io/badge/spec-v14.4-4F46E5) ![Stack](https://img.shields.io/badge/Next.js-15-black) ![React](https://img.shields.io/badge/React-19-61DAFB) ![DB](https://img.shields.io/badge/Supabase-Postgres-3ECF8E) ![Tests](https://img.shields.io/badge/tests-289%20passing-22C55E)
+![Version](https://img.shields.io/badge/spec-v14.5-4F46E5) ![Stack](https://img.shields.io/badge/Next.js-15-black) ![React](https://img.shields.io/badge/React-19-61DAFB) ![DB](https://img.shields.io/badge/Supabase-Postgres-3ECF8E) ![Tests](https://img.shields.io/badge/tests-289%20passing-22C55E)
 
 </div>
 
@@ -1086,6 +1086,7 @@ preview/           single-file click-through preview (npm run preview:build)
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-12-04 | 14.5 | **Team counts fixed.** Home's "Where you serve" showed "0 on the team" on the live site, because a worker can't read other people's records. The count now comes from the department's membership (the department and its units, leaders included), and teammates' names and faces come from the people directory. The department page's "people serving" is counted the same way. |
 | 2026-12-04 | 14.4 | **Group links.** The church's official groups at the top of People (pastorate or admin); several group links with an About for Connect groups, niches and departments; WhatsApp, Telegram or Other with logos, recognised from the link. Demo data key `traqi-demo-v12`. Re-run `traqi-database-round-14.sql`. |
 | 2026-12-04 | 14.3 | **Order: pastorate, admin, heads of department.** Heads of department now rank straight after the admin, ahead of Connect and niche leads (`dir_rank` and the app), and the full People table sorts the same way. The members' People tab drops its subtitle and shows the Membership and Follow-up heads after the admin. Re-run `traqi-database-round-14.sql`. |
 | 2026-12-04 | 14.2 | **Localhost like live, and the tab icon.** On localhost, with the Supabase address and publishable key in `.env.local`, sign-in is the same as the live site (Continue with Google, email and password), with a link on the sign-in page to switch to the test data and back (kept in this browser as `traqi-local-demo`). The browser-tab icon now comes as ICO, PNG and SVG on every page, since Safari and sometimes Chrome showed no icon for the SVG alone. |

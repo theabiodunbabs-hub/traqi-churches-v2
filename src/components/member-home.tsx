@@ -26,7 +26,8 @@ import { useWords } from "./theme";
 import { isUnconfirmed, nextMeeting, openMeeting, progress } from "@/lib/domain";
 import { nextStepFor } from "@/lib/journey-engine";
 import { daysToBirthday, fullName, greeting, shortDate, stageInfo, timeOf, todayLong } from "@/lib/format";
-import type { Resource } from "@/lib/types";
+import type { Person, Resource } from "@/lib/types";
+import { useDirectory } from "./directory-list";
 
 const RES_ICON: Record<Resource["kind"], typeof Film> = { youtube: Film, telegram: Send, drive: FolderOpen, podcast: Mic, website: Globe, instagram: Globe, facebook: Globe, other: ExternalLink };
 
@@ -39,6 +40,9 @@ export function MemberHome() {
   const [note, setNote] = useState("");
   const [err, setErr] = useState("");
   const [team, setTeam] = useState<string | null>(null);
+  // Fellow workers' names and faces (only asked for when this person serves somewhere)
+  const servesSomewhere = !!me && state.groups.some((g) => (g.kind === "department" || g.kind === "unit") && (g.memberIds.includes(me.id) || g.leaderIds.includes(me.id)));
+  const dir = useDirectory(servesSomewhere ? "dept" : null);
   if (!me) return null;
 
   const profile = state.church.profile;
@@ -70,10 +74,19 @@ export function MemberHome() {
   const answered = prayers.filter((p) => p.answered && now - Date.parse(p.answered) < 7 * 864e5);
   const myWelfare = state.welfare.filter((x) => x.personId === me.id && (x.givenAt || x.decision) && now - Date.parse(x.givenAt ?? x.decision!.at) < 7 * 864e5);
   const teamGroup = state.groups.find((g) => g.id === team);
-  const teammates = (gid: string) => {
-    const g = state.groups.find((x) => x.id === gid)!;
-    return [...new Set([...g.leaderIds, ...g.memberIds])].filter((id) => id !== me.id).map((id) => state.people.find((p) => p.id === id)!).filter((p) => p && !p.inactive);
+  // Everyone on a team: the department and its units, counted from the membership list itself.
+  // On the live site a worker can't read other people's records, so names and faces come from the
+  // people directory (their own department); the count never depends on that.
+  const teamIds = (gid: string) => {
+    const units = state.groups.filter((x) => x.id === gid || x.parentId === gid);
+    return [...new Set(units.flatMap((x) => [...x.leaderIds, ...x.memberIds]))].filter((id) => id !== me.id);
   };
+  const teammates = (gid: string): Person[] => teamIds(gid).map((id) => {
+    const p = state.people.find((x) => x.id === id);
+    if (p) return p.inactive ? undefined : p;
+    const e = dir.list.find((x) => x.id === id);
+    return e ? ({ id: e.id, firstName: e.firstName, lastName: e.lastName, photo: e.photo, stage: "worker" } as Person) : undefined;
+  }).filter((p): p is Person => !!p);
   // Events only show when they need you: open for registration, or you're registered and it's coming
   const days = (iso: string) => Math.max(0, Math.ceil((Date.parse(iso) - now) / 864e5));
   const links = [
@@ -225,7 +238,7 @@ export function MemberHome() {
                 return (
                   <li key={g.id}>
                     <button type="button" onClick={() => setTeam(g.id)} className="flex w-full items-center gap-3 rounded-2xl bg-page px-3.5 py-2.5 text-left ring-1 ring-line hover:ring-brand/40">
-                      <span className="min-w-0 flex-1"><span className="block truncate font-medium">{g.name}</span><span className="block truncate text-[12.5px] text-muted">{upcomingMeetings(g)[0] ? `${upcomingMeetings(g)[0].title}: ${meetingWhen(upcomingMeetings(g)[0])}` : assistant ? assistant.title : g.leaderIds.includes(me.id) ? "You lead this team" : `${t.length} on the team`}</span></span>
+                      <span className="min-w-0 flex-1"><span className="block truncate font-medium">{g.name}</span><span className="block truncate text-[12.5px] text-muted">{upcomingMeetings(g)[0] ? `${upcomingMeetings(g)[0].title}: ${meetingWhen(upcomingMeetings(g)[0])}` : assistant ? assistant.title : g.leaderIds.includes(me.id) ? "You lead this team" : `${teamIds(g.id).length} on the team`}</span></span>
                       <span className="flex -space-x-1.5">{t.slice(0, 3).map((p) => <span key={p.id} className="rounded-full ring-2 ring-page"><Avatar person={p} size={24} /></span>)}</span>
                     </button>
                   </li>
