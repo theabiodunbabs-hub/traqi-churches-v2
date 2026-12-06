@@ -529,5 +529,65 @@
   "data",
   "circle_id",
   "updated_at"
+ ],
+ "altar_calls": [
+  "id",
+  "church_id",
+  "data",
+  "by_id",
+  "status",
+  "updated_at"
+ ],
+ "altar_responses": [
+  "id",
+  "church_id",
+  "data",
+  "call_id",
+  "person_id",
+  "family",
+  "by_id",
+  "assignee_id",
+  "discipler_id",
+  "stage",
+  "updated_at"
+ ],
+ "pledges": [
+  "id",
+  "church_id",
+  "data",
+  "person_id",
+  "status",
+  "updated_at"
+ ],
+ "card_photos": [
+  "id",
+  "church_id",
+  "data",
+  "person_key",
+  "by_id",
+  "updated_at"
+ ],
+ "card_requests": [
+  "id",
+  "church_id",
+  "data",
+  "person_key",
+  "token",
+  "status",
+  "updated_at"
+ ],
+ "celebration_cards": [
+  "id",
+  "church_id",
+  "data",
+  "person_key",
+  "status",
+  "updated_at"
+ ],
+ "card_prefs": [
+  "id",
+  "church_id",
+  "data",
+  "updated_at"
  ]
 }

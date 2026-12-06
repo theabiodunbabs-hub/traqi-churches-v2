@@ -43,6 +43,8 @@ This is round 2: everything in v1 (people and follow-up, attendance and check-in
 | Gate passes | `/gate` | Security (or a chosen team) scans gate passes for external loans |
 | Testimonies | `/testimonies`, `/testify/[church]` | Share (words or a 3-minute voice note), schedule, confirm, A4 PDF, fruit; public form for visitors |
 | Children's check-in | `/children` | Pickup codes, age groups, call a parent to the door |
+| Altar calls | `/altar`, `/respond/[church]`, `/display/altar` | Follow-up › Altar calls: templates, take in three taps, screen QR, usher mode, next steps, routing, call list, disciplers, pledges, report. Round 15 |
+| Celebrations | `/celebrations`, `/card-photo/[token]`, `/display/celebrations` | Care › Celebrations: birthday and anniversary cards in the church's colours, photo requests by link, review or hold, For Media, Sunday slide. Round 15 |
 | Drifting away | `/drift` | People sliding before they go quiet, with reasons and their carer |
 | Invite | `/invite/[token]` | Links whatever account someone signs in with to their person |
 | Owner view | `/owner` | Churches, usage, growth, at-risk churches, feedback. Totals only |
@@ -86,7 +88,7 @@ No environment variables are needed while it runs on demo data. For live mode an
 
 ## Tests
 
-`npm test` runs 289 tests (including the real database rules in an in-memory Postgres): permissions (care notes, welfare, branch pastors, assistants, approvals and end dates), the journey and probation, auto-assignment, Ask Traqi's spelling tolerance, downloads (never care, welfare or prayer; hidden phone numbers; no spreadsheet formulas), events, emails and Lagos-time scheduling, theme contrast, and saving (every saved field is a real database column).
+`npm test` runs 356 tests (including the real database rules in an in-memory Postgres): permissions (care notes, welfare, branch pastors, assistants, approvals and end dates), the journey and probation, auto-assignment, Ask Traqi's spelling tolerance, downloads (never care, welfare or prayer; hidden phone numbers; no spreadsheet formulas), events, emails and Lagos-time scheduling, theme contrast, and saving (every saved field is a real database column).
 
 Not done yet, on purpose: branch pastors are limited to their branch inside the app; the database itself still lets any church staff member read across branches. Tighten that before a church with branches goes live.
 

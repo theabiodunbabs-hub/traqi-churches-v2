@@ -286,6 +286,11 @@ const r13 = buildRound13({ people, groups, households, events: more.collections.
 Object.assign(more.collections, { relationships: r13.relationships, childSafety: r13.childSafety, issues: r13.issues, loans: r13.loans, budgetTasks: r13.budgetTasks, testimonies: r13.testimonies });
 more.collections.funds.push(...r13.funds);
 
+// Round 15 demo data
+import { buildRound15 } from "./seed-r15";
+const r15 = buildRound15({ people, groups, programmes: more.collections.programmes, relationships: r13.relationships, P, profile: churchInfo.profile!, stampISO, dayISO });
+Object.assign(more.collections, { altarCalls: r15.altarCalls, altarResponses: r15.altarResponses, pledges: r15.pledges, cardPrefs: r15.cardPrefs });
+
 export const seed = {
   church: churchInfo,
   ...more.collections,

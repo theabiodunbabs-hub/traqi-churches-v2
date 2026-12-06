@@ -23,7 +23,7 @@ import type { AssistantPerm, Branch, CareNote, Church, ChurchProfile, Contact, E
  * Demo data layer. Every action here maps to a Supabase call once the
  * database is connected; the shapes match supabase/migrations.
  */
-const DATA_KEY = "traqi-demo-v12";
+const DATA_KEY = "traqi-demo-v13";
 const USER_KEY = "traqi-demo-user";
 
 export type NewPerson = Pick<Person, "firstName" | "lastName" | "gender" | "phone"> & Partial<Person>;
@@ -148,7 +148,8 @@ export type FamilyInput = { kind: "child" | "spouse"; firstName: string; lastNam
 export type ListKey = "meetings" | "headcounts" | "attendance" | "away" | "welfare" | "programmes" | "sessions" | "enrolments" | "events" | "registrations"
   | "counts" | "lodgements" | "transfers" | "templates" | "announcements" | "wishes" | "invites" | "appFeedback" | "prayers" | "downloads"
   | "outreaches" | "outreachContacts" | "challenges" | "churchInvites" | "funds" | "counsel" | "eventNotes" | "rsvps" | "eventChallenges" | "equipment"
-  | "budgetTasks" | "issues" | "stockTakes" | "loans" | "testimonies" | "relationships" | "childSafety" | "childCustody" | "childCheckins" | "circles" | "circleMembers" | "circleLinks";
+  | "budgetTasks" | "issues" | "stockTakes" | "loans" | "testimonies" | "relationships" | "childSafety" | "childCustody" | "childCheckins" | "circles" | "circleMembers" | "circleLinks"
+  | "altarCalls" | "altarResponses" | "pledges" | "cardPhotos" | "cardRequests" | "cards" | "cardPrefs";
 
 /** How items in each collection are identified. */
 export const keyOf = (key: ListKey, item: Record<string, unknown>): string =>

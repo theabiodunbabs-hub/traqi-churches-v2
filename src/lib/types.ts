@@ -779,6 +779,10 @@ export type ChurchProfile = {
   children?: ChildrenSetup;
   /** Round 13: drift warning settings. */
   drift?: { off?: boolean };
+  /** Round 15: altar call templates, disciplers and follow-up timing. */
+  altar?: AltarSetup;
+  /** Round 15: celebration cards. */
+  cards?: CardSetup;
 };
 export type EquipmentSetup = {
   /** Months between stock-takes (default 3); a department can have its own. */
@@ -800,3 +804,112 @@ export type Branch = { id: string; name: string; slug: string; regionId?: string
 export type TermKey = "firstTimer" | "firstTimers" | "followUp" | "department" | "departments" | "welfare" | "worker" | "workers" | "member" | "members";
 // (Connect and Professional Niche keep their own names in profile.connect.name and profile.niche.name.)
 export type CustomField = { id: string; label: string; type: "text" | "date" | "choice" | "yesno" | "number"; options?: string[]; onWelcome?: boolean; hidden?: boolean };
+
+// ---------------- Round 15: altar calls ----------------
+export type AltarFamily = "decision" | "ministry" | "giving" | "custom";
+/** The next steps a pastor can switch on for an altar call. */
+export type AltarStep = "message" | "followup" | "counselling" | "discipler" | "class" | "meeting" | "prayer" | "baptism" | "pledge" | "checkins";
+/** Who follows up: whole groups (with people unticked), leaders or pastors, and people picked one by one. */
+export type FollowerPick = { groupIds: string[]; leaders?: boolean; pastors?: boolean; include: string[]; exclude: string[] };
+export type AltarStepSettings = {
+  /** Hours within which the first call should happen (default 48). */
+  within?: number;
+  classId?: string;
+  meeting?: { weekday: number; time: string; venue?: string; link?: string; weekly?: boolean };
+  /** Pledges: what it is for, e.g. "Building fund". */
+  purpose?: string;
+};
+export type AltarTemplate = {
+  id: string; family: AltarFamily; name: string;
+  /** The calls inside it that a respondent picks from, e.g. "I'm giving my life to Christ". */
+  calls: { key: string; label: string; on: boolean }[];
+  questions: EventQuestion[];
+  steps: Partial<Record<AltarStep, boolean>>;
+  settings: AltarStepSettings;
+  followers: FollowerPick;
+  /** Who takes people who ask to speak to someone, or whom an usher marks "needs a pastor". */
+  serious: FollowerPick;
+  share: "even" | "matched" | "manual";
+  /** followup: the follow-up team and pastors; confidential: the prayer team and pastors; finance: Finance and pastors. */
+  privacy: "followup" | "confidential" | "finance";
+  builtIn?: boolean;
+};
+export type AltarSetup = {
+  templates?: AltarTemplate[];
+  disciplers?: { personId: string; limit: number; languages?: string[] }[];
+  /** The weekly discipleship guide, one line a week. */
+  guide?: string[];
+  /** Most people one follower has open at once (default 5). */
+  limit?: number;
+  /** Hours before the first reminder and before reassigning (default 48 and 96). */
+  escalate?: { first: number; second: number };
+  /** Hours the share link stays open after the call closes (default 24). */
+  linkHours?: number;
+};
+/** One altar call, taken at one service or event. */
+export type AltarCall = Omit<AltarTemplate, "id" | "builtIn" | "name"> & {
+  id: string; templateId: string; title: string; theme?: string; at: string; byId: string;
+  meetingId?: string; eventId?: string; day?: string; preacherId?: string;
+  status: "open" | "closed"; closedAt?: string; until?: string; showCount?: boolean;
+};
+export type AltarStage = "new" | "contacted" | "in_class" | "completed" | "baptised" | "member" | "serving" | "unreachable";
+export type AltarOutcome = { at: string; byId: string; outcome: "reached" | "no_answer" | "needs_pastor" | "wrong_number" | "met" | "prayed"; note?: string };
+export type AltarResponse = {
+  id: string; callId: string; family: AltarFamily; personId: string; at: string;
+  /** Which calls they picked, by key. */
+  choices: string[];
+  answers: Record<string, string | string[]>;
+  via: "usher" | "screen" | "link" | "always";
+  online?: boolean; byId?: string;
+  /** "Would you like to speak to someone?" */
+  talk?: boolean;
+  /** An usher's flag. */
+  needsPastor?: boolean;
+  minor?: boolean;
+  /** Responded before. */
+  repeat?: boolean;
+  /** Already a member or worker. */
+  member?: boolean;
+  route?: "followup" | "leader" | "pastor" | "children";
+  assigneeId?: string;
+  disciplerId?: string;
+  stage: AltarStage;
+  outcomes: AltarOutcome[];
+  /** Step keys done, e.g. "message:welcome", "class", "meeting". */
+  done: string[];
+  consent: boolean;
+  reassigned?: { at: string; from?: string; to: string; byId: string }[];
+  /** Ministry: what they need (confidential). */
+  details?: string;
+};
+export type PledgePayment = { id: string; at: string; amount?: number; note?: string; byId: string };
+export type Pledge = {
+  id: string; personId: string; responseId?: string; callId?: string; at: string; byId: string;
+  kind: "money" | "materials" | "service"; purpose: string; amount?: number; description?: string;
+  due?: string; plan: "once" | "weekly" | "monthly";
+  payments: PledgePayment[];
+  status: "open" | "part" | "fulfilled" | "released";
+  releasedById?: string;
+};
+
+// ---------------- Round 15: celebration cards ----------------
+export type CardOccasion = "birthday" | "child_birthday" | "teen_birthday" | "anniversary" | "salvation" | "baptism";
+export type CardDesign = "elegant" | "joyful" | "floral" | "bold" | "scripture" | "kids" | "couple" | "milestone";
+export type CardSetup = {
+  on?: Partial<Record<CardOccasion, boolean>>;
+  /** mix: the admin can review; anything not held goes at sendAt. auto: no review. approve: waits for approval. */
+  mode?: Partial<Record<CardOccasion, "mix" | "auto" | "approve">>;
+  /** "09:00" */
+  sendAt?: string;
+  /** e.g. "With love from Pastor Ade and the Heirs family" */
+  signOff?: string;
+  scripture?: boolean;
+};
+/** A photo for one occasion (kept apart from the profile picture). key: a person's id, or two ids "a|b" for a couple. */
+export type CardPhoto = { id: string; key: string; occasion: CardOccasion; year: number; url: string; byId: string; at: string; via: "self" | "staff" | "link" };
+export type CardRequest = { id: string; token: string; key: string; occasion: CardOccasion; date: string; year: number; askedIds: string[]; status: "open" | "done"; at: string; byId?: string; photoId?: string };
+/** A card's state for one year. Without one, a card goes out at the church's send time. */
+export type CelebrationCard = { id: string; key: string; occasion: CardOccasion; year: number; date: string; design?: CardDesign; message?: string;
+  status: "held" | "approved" | "shared"; byId?: string; at: string; sharedAt?: string };
+/** Someone's (or a parent's, for a child) choices about cards. */
+export type CardPrefs = { id: string; off?: boolean; publicOk?: boolean; showAge?: boolean; byId: string; at: string };

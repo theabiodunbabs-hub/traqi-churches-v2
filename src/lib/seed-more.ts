@@ -4,6 +4,7 @@
  */
 import { defaultJourney } from "./journey";
 import { DEFAULT_TEMPLATES } from "./templates";
+import type { AltarCall, AltarResponse, Pledge, CardPhoto, CardRequest, CelebrationCard, CardPrefs } from "./types";
 import type { BudgetTask, EquipmentIssue, StockTake, EquipmentLoan, Testimony, Relationship, ChildSafety, ChildCustody, ChildCheckin,
   Announcement, Attendance, Away, ChurchEvent, ChurchProfile, ClassSession, Enrolment, FollowCase, Group, Headcount, Invite, Lodgement,
   Meeting, MessageTemplate, Person, Programme, Registration, ServiceCount, Transfer, EventChallenge, Equipment, Circle, CircleMember, CircleLink, WelfareRequest, Wish, AppFeedback, PrayerRequest, DownloadLog, Outreach, OutreachContact, Challenge, ChurchInvite, FundRequest, CounselRequest, EventNote, Rsvp } from "./types";
@@ -587,6 +588,8 @@ export function buildMore({ people, groups, P, cases, dayISO, stampISO }: Input)
       budgetTasks: [] as BudgetTask[], issues: [] as EquipmentIssue[], stockTakes: [] as StockTake[], loans: [] as EquipmentLoan[], testimonies: [] as Testimony[],
       relationships: [] as Relationship[], childSafety: [] as ChildSafety[], childCustody: [] as ChildCustody[], childCheckins: [] as ChildCheckin[],
       circles, circleMembers, circleLinks, connectSuggestions: undefined as ConnectSuggestion[] | undefined,
+      altarCalls: [] as AltarCall[], altarResponses: [] as AltarResponse[], pledges: [] as Pledge[],
+      cardPhotos: [] as CardPhoto[], cardRequests: [] as CardRequest[], cards: [] as CelebrationCard[], cardPrefs: [] as CardPrefs[],
     },
   };
 }
@@ -614,6 +617,8 @@ export const emptyCollections = () => ({
   /** Whose picture is on which event's invite (live: only mine, kept by the database, never saved from here). */
   inviteFaces: {} as InviteFaces,
   circles: [] as Circle[], circleMembers: [] as CircleMember[], circleLinks: [] as CircleLink[],
+  altarCalls: [] as AltarCall[], altarResponses: [] as AltarResponse[], pledges: [] as Pledge[],
+  cardPhotos: [] as CardPhoto[], cardRequests: [] as CardRequest[], cards: [] as CelebrationCard[], cardPrefs: [] as CardPrefs[],
   /** Live: people the admin or a Connect lead should invite to a group (read from the database, never saved). */
   connectSuggestions: undefined as ConnectSuggestion[] | undefined,
 });

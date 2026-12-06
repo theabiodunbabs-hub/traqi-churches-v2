@@ -7,6 +7,7 @@ import { supabase } from "./supabase";
 import { namesFromGoogle, type MemberStatus } from "./event-join";
 import { DEFAULT_PROFILE, emptyCollections } from "./seed-more";
 import type { SeedState } from "./seed";
+import type { AltarFamily, AltarTemplate, CardOccasion } from "./types";
 import type { Activity, CareNote, Church, Contact, FollowCase, Group, Household, Person, Placement, Role, RoleAssignment, WelfareRequest, CounselRequest } from "./types";
 import { keyOf, type ListKey } from "./store";
 import type { InviteFace, InviteFeed } from "./invites";
@@ -63,6 +64,14 @@ const JSON_TABLES: { key: ListKey; table: string; cols: (x: Record<string, unkno
   { key: "childSafety", table: "child_safety", cols: () => ({}) },
   { key: "childCustody", table: "child_custody", cols: (x) => ({ by_id: x.byId }) },
   { key: "childCheckins", table: "child_checkins", cols: (x) => ({ child_id: x.childId, date: x.date }) },
+  // Round 15
+  { key: "altarCalls", table: "altar_calls", cols: (x) => ({ by_id: x.byId, status: x.status }) },
+  { key: "altarResponses", table: "altar_responses", cols: (x) => ({ call_id: x.callId, person_id: x.personId, family: x.family, by_id: x.byId ?? null, assignee_id: x.assigneeId ?? null, discipler_id: x.disciplerId ?? null, stage: x.stage }) },
+  { key: "pledges", table: "pledges", cols: (x) => ({ person_id: x.personId, status: x.status }) },
+  { key: "cardPhotos", table: "card_photos", cols: (x) => ({ person_key: x.key, by_id: x.byId }) },
+  { key: "cardRequests", table: "card_requests", cols: (x) => ({ person_key: x.key, token: x.token, status: x.status }) },
+  { key: "cards", table: "celebration_cards", cols: (x) => ({ person_key: x.key, status: x.status }) },
+  { key: "cardPrefs", table: "card_prefs", cols: () => ({}) },
 ];
 
 type Row = Record<string, unknown>;
@@ -640,4 +649,34 @@ export async function testimonyPublicLive(slug: string, p: Record<string, unknow
   const { data, error } = await db().rpc("testimony_public", { p_slug: slug, p });
   if (error) throw new Error(error.message);
   return data as { ok: boolean; new: boolean };
+}
+
+// ---------- Round 15: altar calls and celebration cards ----------
+export type AltarCallInfo = { found: boolean; church: string; logo?: string; color?: string; open?: boolean; count?: number;
+  call: { title: string; theme?: string; family: AltarFamily; calls: AltarTemplate["calls"]; questions: AltarTemplate["questions"] } | null; templates?: AltarTemplate[] | null };
+export async function altarCallPublicLive(slug: string, call: string) {
+  const { data, error } = await db().rpc("altar_call_public", { p_slug: slug, p_call: call });
+  if (error) throw new Error(error.message);
+  return data as AltarCallInfo;
+}
+export async function altarRespondPublicLive(slug: string, call: string, p: Record<string, unknown>) {
+  const { data, error } = await db().rpc("altar_respond_public", { p_slug: slug, p_call: call, p });
+  if (error) throw new Error(error.message);
+  return data as { ok: boolean; new: boolean };
+}
+export type CardRequestInfo = { found: boolean; church?: string; churchId?: string; logo?: string; color?: string; names?: string; occasion?: CardOccasion; date?: string; open?: boolean };
+export async function cardRequestPublicLive(token: string) {
+  const { data, error } = await db().rpc("card_request_public", { p_token: token });
+  if (error) throw new Error(error.message);
+  return data as CardRequestInfo;
+}
+/** A photo sent by link (no login): into the church's media folder under the request, then recorded. */
+export async function cardPhotoByLinkLive(churchId: string, token: string, blob: Blob) {
+  const path = `${churchId}/cardreq/${token}/${crypto.randomUUID()}.jpg`;
+  const { error } = await db().storage.from("media").upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false });
+  if (error) throw new Error(error.message);
+  const url = db().storage.from("media").getPublicUrl(path).data.publicUrl;
+  const r = await db().rpc("card_photo_public", { p_token: token, p_url: url });
+  if (r.error) throw new Error(r.error.message);
+  return url;
 }

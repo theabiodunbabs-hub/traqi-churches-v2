@@ -4,6 +4,9 @@ import { useRef } from "react";
 import { BedDouble, CalendarClock, Expand, Lightbulb, MapPin, TrendingUp, UserPlus, Users, Wallet } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { briefing } from "@/lib/event-mgmt";
+import Link from "next/link";
+import { funnel, responsesForEvent } from "@/lib/altar";
+import { FunnelBars } from "./altar";
 import { money } from "@/lib/format";
 import { DIRECT_LABEL, type DirectKind } from "@/lib/invites";
 import type { ChurchEvent } from "@/lib/types";
@@ -117,6 +120,12 @@ export function EventBriefing({ e }: { e: ChurchEvent }) {
           </div>
         )}
       </Panel>
+
+      {/* Round 15: altar calls taken at this event */}
+      {(() => { const rs = responsesForEvent(state, e.id); return (
+        <Panel title={<span className="flex items-center gap-2"><Users size={17} className="text-brand" /> Altar calls</span>} action={<Link href={`/altar?take=1&event=${e.id}`} className="text-[13.5px] font-medium text-brand">Take altar call</Link>}>
+          {rs.length ? <FunnelBars steps={funnel(state, rs)} /> : <p className="text-sm text-muted">Altar calls taken at this event show here, from the altar into the church family.</p>}
+        </Panel>); })()}
 
       {/* C. Other insights */}
       <div className="grid gap-3 md:grid-cols-3">

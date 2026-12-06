@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AlertCircle, Bell, Building2, ChevronLeft, Check, Clock, GraduationCap, HeartHandshake, CalendarCheck, CalendarDays, HandCoins, Home, LayoutGrid, LogOut, Menu, MessageCircle,
-  Megaphone, Plus, Banknote, Baby, Boxes, ScanLine, Sparkle, TrendingDown, Mail, MessageCircleHeart, Search, Settings2, Share, Trophy, HandHeart, Sparkles, Package, Sprout, Users, UserRound, X,
+  Megaphone, Plus, Banknote, Baby, Boxes, ScanLine, Sparkle, TrendingDown, Mail, MessageCircleHeart, Search, Settings2, Share, Trophy, HandHeart, Sparkles, Cake, Flame, Package, Sprout, Users, UserRound, X,
 } from "lucide-react";
 import { actionsFor } from "@/lib/funds";
 import { connectName } from "@/lib/directory";
@@ -14,6 +14,7 @@ import { decidesIssue, loansWaiting, waitsOn } from "@/lib/equipment";
 import { budgetsLabel, openTasksFor } from "@/lib/budgets";
 import { childrenHead, onChildrenTeam } from "@/lib/family";
 import { gateTeam } from "@/lib/r13";
+import { altarTabs, callList, escalations } from "@/lib/altar";
 import { useStore } from "@/lib/store";
 import { Asker, Avatar, Button, Confetti, Field, Sheet, Toasts, cx, inputCls, toast } from "./ui";
 import { ChurchMark, LogoMark } from "./brand";
@@ -101,12 +102,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       { href: "/first-timers", label: w.firstTimers, icon: Sprout, show: (a) => a.seesAllCases || a.assignsCases || state.cases.some((c) => c.assigneeId === me.id || c.helperIds?.includes(me.id)), badge: access.assignsCases ? overdue : undefined },
       { href: "/outreach", label: "Outreach", icon: Megaphone, show: (a) => a.seesAllCases || a.assignsCases || state.outreachContacts.some((c) => c.assigneeId === me.id) },
       { href: "/challenges", label: "Challenge", icon: Trophy, show: (a) => a.seesAllCases || a.isAdmin || a.assignsCases || state.challenges.some((c) => c.participantIds.includes(me.id)) },
+      { href: "/altar", label: "Altar calls", icon: Flame, show: (a) => { const t = altarTabs(state, a); return t.take || t.run || t.mine || t.discipler || t.pledges || t.capture; }, badge: callList(state, me.id).length + (altarTabs(state, access).run ? escalations(state).length : 0) || undefined },
       { href: "/drift", label: "Drifting away", icon: TrendingDown, show: (a) => (a.isPastoral || a.isAdmin || a.leads.size > 0) && !state.church.profile?.drift?.off },
     ] },
     { key: "care", label: "Care", icon: HeartHandshake, items: [
       { href: "/welfare", label: w.welfare, icon: HeartHandshake, show: () => true, badge: welfareWaiting || undefined },
       { href: "/prayer", label: "Prayer", icon: HandHeart, show: () => true, badge: access.seesPrayers ? prayersWaiting || undefined : undefined },
       { href: "/counselling", label: "Counselling", icon: MessageCircleHeart, show: () => true, badge: counselWaiting || undefined },
+      { href: "/celebrations", label: "Celebrations", icon: Cake, show: () => true },
       { href: "/testimonies", label: "Testimonies", icon: Sparkle, show: () => true, badge: access.isPastoral || access.isAdmin ? state.testimonies.filter((t) => t.status === "new" && !t.slot).length || undefined : undefined },
       { href: "/invitations", label: access.isPastoral || access.isAdmin ? "Invitations" : "Invite the church", icon: Mail, show: () => true, badge: access.isPastoral || access.isAdmin ? state.churchInvites.filter((i) => i.status === "new").length || undefined : undefined },
     ] },
