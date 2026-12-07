@@ -2,7 +2,7 @@
  *  the design, the colours (from the church's own colour), the message, consent, and when the card goes out. */
 import type { SeedState } from "./seed";
 import type { Access } from "./access";
-import type { CardDesign, CardOccasion, CardPhoto, CardPrefs, CelebrationCard, Person } from "./types";
+import type { CardDesign, CardOccasion, LegacyCardDesign, CardPhoto, CardPrefs, CelebrationCard, Person } from "./types";
 import { ageOf, childrenOf, parentsOf, spouseOf } from "./family";
 import { NO_BIRTH_YEAR, fullName } from "./format";
 
@@ -15,15 +15,21 @@ export const OCCASION: Record<CardOccasion, { label: string; one: string; headin
   baptism: { label: "Baptism anniversaries", one: "Baptism anniversary", heading: ["Baptism", "Anniversary"], on: false, photo: "Their photo" },
 };
 export const OCCASIONS = Object.keys(OCCASION) as CardOccasion[];
-export const DESIGN_NAME: Record<CardDesign, string> = { elegant: "Elegant", joyful: "Joyful", floral: "Floral", bold: "Modern bold", scripture: "Scripture", kids: "Kids", couple: "Couple", milestone: "Milestone" };
-export const DESIGNS_FOR: Record<CardOccasion, CardDesign[]> = {
-  birthday: ["elegant", "joyful", "floral", "bold", "scripture"],
-  child_birthday: ["kids", "joyful"],
-  teen_birthday: ["bold", "joyful"],
-  anniversary: ["couple", "floral", "elegant"],
-  salvation: ["scripture", "elegant"],
-  baptism: ["scripture", "elegant"],
+export const DESIGN_NAME: Record<CardDesign, string> = {
+  namecard: "Big name", spotlight: "Spotlight", bigtype: "Giant Happy", stamp: "Postage stamp", goldframe: "Gold frame", script: "Script",
+  panes: "Photo panes", numeral: "Big number", seal: "Wax seal",
 };
+export const DESIGNS_FOR: Record<CardOccasion, CardDesign[]> = {
+  birthday: ["namecard", "spotlight", "bigtype", "stamp", "goldframe", "script"],
+  child_birthday: ["stamp", "goldframe", "namecard", "bigtype"],
+  teen_birthday: ["namecard", "stamp", "bigtype", "spotlight", "script"],
+  anniversary: ["seal", "numeral", "panes", "goldframe"],
+  salvation: ["spotlight", "script", "goldframe", "numeral"],
+  baptism: ["spotlight", "script", "goldframe", "numeral"],
+};
+const LEGACY: Record<LegacyCardDesign, CardDesign> = { elegant: "spotlight", joyful: "stamp", floral: "goldframe", bold: "bigtype", scripture: "script", kids: "stamp", couple: "seal", milestone: "numeral" };
+/** A saved design name, with round 15's first designs mapped to the template that replaced them. */
+export const normDesign = (d?: string): CardDesign | undefined => !d ? undefined : d in DESIGN_NAME ? (d as CardDesign) : LEGACY[d as LegacyCardDesign];
 const MILESTONE_AGES = [18, 21, 30, 40, 50, 60, 65, 70, 75, 80, 90, 100];
 const MILESTONE_YEARS = [10, 20, 25, 30, 35, 40, 50, 60];
 export const anniversaryName = (n: number) => ({ 10: "Tin", 20: "China", 25: "Silver", 30: "Pearl", 35: "Coral", 40: "Ruby", 50: "Golden", 60: "Diamond" } as Record<number, string>)[n];
@@ -109,13 +115,48 @@ export function askWho(s: SeedState, c: Pick<Celebration, "occasion" | "people">
 export const needsPhoto = (s: SeedState, c: Celebration) => !hasFreshPhoto(s, c) && (c.occasion === "anniversary" || !c.people[0].photo || c.occasion === "child_birthday");
 
 /** A different design each year, from those that suit the occasion; milestones get the milestone design. */
-export function designFor(c: Pick<Celebration, "key" | "occasion" | "year" | "milestone">, chosen?: CardDesign): CardDesign {
+export const ALL_DESIGNS = Object.keys(DESIGN_NAME) as CardDesign[];
+/** Every design that suits an occasion (milestone only in a milestone year), before the church's own choice. */
+export const poolFor = (c: Pick<Celebration, "occasion" | "milestone">): CardDesign[] =>
+  DESIGNS_FOR[c.occasion].concat(c.milestone && c.occasion !== "child_birthday" && !DESIGNS_FOR[c.occasion].includes("numeral") ? ["numeral"] : []);
+/** The designs on offer for one card: the church can switch some off, but never all. */
+export function designsOffered(s: SeedState, c: Pick<Celebration, "occasion" | "milestone">): CardDesign[] {
+  const pool = poolFor(c);
+  const on = s.church.profile?.cards?.designs?.map(normDesign);
+  const f = on ? pool.filter((d) => on.includes(d)) : pool;
+  return f.length ? f : pool;
+}
+/** The design someone on the card picked (either spouse for an anniversary; a parent picks for a child). */
+export function pickedDesign(s: SeedState, c: Pick<Celebration, "occasion" | "milestone" | "people">): CardDesign | undefined {
+  const offered = designsOffered(s, c);
+  for (const p of c.people) { const d = normDesign(prefsOf(s, p.id)?.designs?.[c.occasion]); if (d && offered.includes(d)) return d; }
+  return undefined;
+}
+export function designFor(c: Pick<Celebration, "key" | "occasion" | "year" | "milestone">, chosen?: CardDesign, offered: CardDesign[] = poolFor(c)): CardDesign {
   if (chosen) return chosen;
-  if (c.milestone && c.occasion !== "child_birthday") return "milestone";
-  const pool = DESIGNS_FOR[c.occasion];
+  if (c.milestone && offered.includes("numeral")) return "numeral";
+  const pool = c.occasion === "anniversary" ? offered : offered.filter((d) => d !== "numeral");
+  const list = pool.length ? pool : offered;
   let h = c.year;
   for (const ch of c.key) h = (h * 31 + ch.charCodeAt(0)) % 9973;
-  return pool[h % pool.length];
+  return list[h % list.length];
+}
+/** This card's design: what the media team set, else the person's pick, else the church's rotation. */
+export const designOf = (s: SeedState, c: Celebration, over?: CardDesign) =>
+  designFor(c, over ?? normDesign(recordOf(s, c)?.design) ?? pickedDesign(s, c), designsOffered(s, c));
+
+/** A person's own special days over the next year, one per occasion, soonest first (for previews and choices). */
+export function occasionsOf(s: SeedState, personId: string, from: string): Celebration[] {
+  const p = s.people.find((x) => x.id === personId);
+  if (!p) return [];
+  const sp = spouseOf(s, p.id);
+  const near = s.people.filter((x) => x.id === p.id || x.id === sp?.id || (p.householdId && x.householdId === p.householdId));
+  // Preview even when they've switched cards off
+  const t: SeedState = { ...s, people: near, cardPrefs: s.cardPrefs.map((c) => (c.off ? { ...c, off: false } : c)) };
+  const out: Celebration[] = [];
+  for (let i = 0; i <= 366 && out.length < OCCASIONS.length; i++)
+    for (const c of celebrationsOn(t, addDays(from, i))) if (c.people.some((x) => x.id === personId) && !out.some((o) => o.occasion === c.occasion)) out.push(c);
+  return out;
 }
 
 export const SCRIPTURE: Record<CardOccasion, { text: string; ref: string }> = {
@@ -127,21 +168,21 @@ export const SCRIPTURE: Record<CardOccasion, { text: string; ref: string }> = {
   baptism: { text: "Even so we also should walk in newness of life.", ref: "Romans 6:4 (KJV)" },
 };
 export function defaultMessage(c: Pick<Celebration, "occasion" | "n" | "people">, church: string) {
-  const n = c.n;
+  void church;
   switch (c.occasion) {
-    case "child_birthday": return `We thank God for you! May you grow in wisdom, stature and favour, and may this year be full of fun and blessings.`;
-    case "teen_birthday": return `Happy birthday! May God guide your steps, fill you with wisdom and make this your best year yet.`;
-    case "anniversary": return `${n ? `${n} years of love and faithfulness! ` : ""}May your home keep growing in joy, peace and God's grace. ${church} celebrates with you.`;
-    case "salvation": return `${n ? `${n} year${n === 1 ? "" : "s"} ago ` : "On this day "}you gave your life to Christ. We celebrate God's faithfulness in your walk with Him.`;
-    case "baptism": return `We celebrate the day you were baptised. May you keep walking in newness of life.`;
-    default: return `May this new year of your life bring you joy, good health and God's favour in every way. ${church} celebrates you!`;
+    case "child_birthday": return "We thank God for you! Keep growing in wisdom, stature and favour.";
+    case "teen_birthday": return "May God guide your steps and make this your best year yet.";
+    case "anniversary": return "May your home keep growing in love, joy and God's grace.";
+    case "salvation": return "We celebrate God's faithfulness in your walk with Him.";
+    case "baptism": return "Keep walking in newness of life.";
+    default: return "May this new year bring you joy, good health and God's favour in all you do.";
   }
 }
 export const signOffOf = (s: SeedState) => {
   if (s.church.profile?.cards?.signOff) return s.church.profile.cards.signOff;
   const lead = s.assignments.map((x) => ({ x, r: s.roles.find((r) => r.id === x.roleId) })).find(({ r }) => r?.key === "lead");
   const p = s.people.find((x) => x.id === lead?.x.personId);
-  return p ? `With love from Pastor ${p.firstName} and the ${s.church.name} family` : `With love from the ${s.church.name} family`;
+  return p ? `With love, Pastor ${p.firstName} and the ${s.church.name} family` : `With love, the ${s.church.name} family`;
 };
 /** Show the age only when they (or a parent, for a child) said so; children's ages show by default. */
 export const showsAge = (s: SeedState, c: Pick<Celebration, "occasion" | "people">) => c.occasion === "child_birthday" || c.occasion === "anniversary" || c.occasion === "salvation" || c.occasion === "baptism" || !!prefsOf(s, c.people[0].id)?.showAge;
@@ -187,7 +228,16 @@ const toHex = (rgb: number[]) => `#${rgb.map((v) => Math.round(Math.max(0, Math.
 const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t);
 const lum = (rgb: number[]) => { const c = rgb.map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
 export const contrast = (a: string, b: string) => { const x = lum(hex(a)!), y = lum(hex(b)!); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-export type Palette = { main: string; deep: string; deeper: string; soft: string; tint: string; onMain: string; gold: string; ink: string };
+export type Palette = { main: string; deep: string; deeper: string; soft: string; tint: string; onMain: string; gold: string; ink: string;
+  /** A muted, misty version of the colour (for the Giant Happy background) and a bright opposite for playful shapes. */
+  mist: string; mistDeep: string; pop: string };
+/** Colour styles an admin can pick for cards, besides the church's own colour. */
+export const COLOUR_STYLES: { name: string; hex: string }[] = [
+  { name: "Magenta", hex: "#b3124e" }, { name: "Crimson", hex: "#c4161c" }, { name: "Wine", hex: "#6e1434" }, { name: "Royal blue", hex: "#1d3fa3" },
+  { name: "Navy", hex: "#16295e" }, { name: "Emerald", hex: "#0d6b4c" }, { name: "Plum", hex: "#4b1747" }, { name: "Black and gold", hex: "#1c1a17" },
+];
+/** The colour cards use: the admin's chosen style, else the church's own colour. */
+export const cardColourOf = (s: SeedState) => s.church.profile?.cards?.colour || s.church.profile?.color;
 /** A card palette from the church's colour: a deep shade for backgrounds, a soft tint, and text that stays readable. */
 export function paletteFrom(color?: string): Palette {
   const base = hex(color ?? "") ?? hex("#5b3df5")!;
@@ -197,5 +247,15 @@ export function paletteFrom(color?: string): Palette {
   const soft = mix(base, [255, 255, 255], 0.86);
   const tint = mix(base, [255, 255, 255], 0.65);
   const main = toHex(base);
-  return { main, deep: toHex(deep), deeper: toHex(deeper), soft: toHex(soft), tint: toHex(tint), onMain: contrast(main, "#ffffff") >= 3 ? "#ffffff" : "#1a1530", gold: "#d9b35b", ink: "#1a1530" };
+  const mist = mix(mix(base, [150, 162, 180], 0.55), [255, 255, 255], 0.28);
+  const mistDeep = mix(mist, [20, 24, 34], 0.45);
+  // The opposite hue, bright: lime on blue, aqua on red
+  const [r, g, b] = base.map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  let h = 0;
+  if (mx !== mn) h = mx === r ? ((g - b) / (mx - mn)) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4;
+  const ph = ((h * 60 + 150) % 360 + 360) % 360;
+  const f = (k: number) => { const kk = (k + ph / 30) % 12; return 0.62 - 0.85 * 0.38 * Math.max(-1, Math.min(kk - 3, 9 - kk, 1)); };
+  const pop = mx - mn < 0.08 ? [217, 179, 91] : [f(0) * 255, f(8) * 255, f(4) * 255];
+  return { main, deep: toHex(deep), deeper: toHex(deeper), soft: toHex(soft), tint: toHex(tint), onMain: contrast(main, "#ffffff") >= 3 ? "#ffffff" : "#1a1530", gold: "#d9b35b", ink: "#1a1530",
+    mist: toHex(mist), mistDeep: toHex(mistDeep), pop: toHex(pop) };
 }

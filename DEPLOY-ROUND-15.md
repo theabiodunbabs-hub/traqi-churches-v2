@@ -10,7 +10,11 @@ It adds:
 - `card_photos`, `card_requests`, `celebration_cards` and `card_prefs` for celebration cards. Only the person (or a parent, for a child) can agree to public posting.
 - `card_request_public`, `card_photo_public` and a storage rule so a photo request link uploads into the church's media folder **without logging in**, only while the request is open.
 
-## 2. What's new
+## 2. Card templates and photo cut-outs (15.1–15.3)
+
+No extra SQL. The build copies MediaPipe's selfie segmentation from node_modules into `public/mediapipe/selfie` (`npm run build` runs `scripts/copy-mediapipe.mjs` first), so Vercel needs nothing extra. Photos are cut out in the member's own browser; nothing is sent to another service.
+
+## 2b. What's new
 
 **Altar calls** (Follow-up › Altar calls)
 - **Take altar call** in three taps: pick Decision, Ministry, Giving or a saved template, then Start. *Adjust for today* (theme, extra questions, who follows up) is optional.

@@ -8,7 +8,7 @@ import {
   seesResponse, stageNow, stepSentences, takesAltarCalls, capturesResponses, templatesOf, withOutcome,
 } from "@/lib/altar";
 import {
-  askWho, cardState, celebrationsOn, contrast, designFor, needsPhoto, paletteFrom, photoFor, publicOk, upcoming, DESIGNS_FOR,
+  askWho, cardState, celebrationsOn, contrast, designFor, designOf, designsOffered, needsPhoto, occasionsOf, cardColourOf, pickedDesign, paletteFrom, photoFor, publicOk, upcoming, DESIGNS_FOR,
 } from "@/lib/cards";
 import { parentsOf } from "@/lib/family";
 import type { AltarResponse, Person, Pledge } from "@/lib/types";
@@ -195,8 +195,41 @@ describe("celebration cards", () => {
     expect(DESIGNS_FOR.birthday).toContain(designFor(c));
     const years = new Set([2026, 2027, 2028, 2029, 2030].map((y) => designFor({ ...c, year: y })));
     expect(years.size).toBeGreaterThan(1);
-    expect(designFor({ ...c, milestone: true })).toBe("milestone");
-    expect(designFor({ ...c, occasion: "child_birthday", milestone: true })).not.toBe("milestone");
+    expect(designFor({ ...c, milestone: true })).toBe("numeral");
+    expect(designFor({ ...c, occasion: "child_birthday", milestone: true })).not.toBe("numeral");
+  });
+  it("people pick their own design from what the church offers; the media team can still change one card", () => {
+    const s = clone();
+    const t = today();
+    const c = celebrationsOn(s, t).find((x) => x.occasion === "birthday" && !x.milestone) ?? { ...celebrationsOn(s, t).find((x) => x.occasion === "birthday")!, milestone: false };
+    expect(designsOffered(s, c)).toEqual(DESIGNS_FOR.birthday);
+    s.cardPrefs.push({ id: c.people[0].id, designs: { birthday: "goldframe" }, byId: c.people[0].id, at: iso(0) });
+    expect(pickedDesign(s, c)).toBe("goldframe");
+    expect(designOf(s, c)).toBe("goldframe");
+    // The church stops offering it: the pick no longer counts
+    s.church.profile = { ...s.church.profile!, cards: { designs: ["spotlight", "bigtype"] } };
+    expect(designsOffered(s, c)).toEqual(["spotlight", "bigtype"]);
+    expect(pickedDesign(s, c)).toBeUndefined();
+    expect(["spotlight", "bigtype"]).toContain(designOf(s, c));
+    // Switching off every design for a day keeps them all
+    s.church.profile = { ...s.church.profile!, cards: { designs: ["seal"] } };
+    expect(designsOffered(s, c)).toEqual(DESIGNS_FOR.birthday);
+    // This year's card set by the media team wins
+    s.church.profile = { ...s.church.profile!, cards: {} };
+    s.cards.push({ id: `${c.key}~birthday~${c.year}`, key: c.key, occasion: "birthday", year: c.year, date: c.date, design: "bigtype", status: "approved", at: iso(0) });
+    expect(designOf(s, c)).toBe("bigtype");
+    // A choice saved under the first designs still works
+    (s.cards[s.cards.length - 1] as { design?: string }).design = "couple";
+    expect(designOf(s, c)).toBe("seal");
+    expect(paletteFrom(cardColourOf({ ...s, church: { ...s.church, profile: { ...s.church.profile!, cards: { colour: "#0d6b4c" } } } })).main).toBe("#0d6b4c");
+  });
+  it("a person can preview their own days for the year ahead, even with cards off", () => {
+    const s = clone();
+    const ann = upcoming(s, today(), 7).find((c) => c.occasion === "anniversary" && c.people.some((p) => p.id === P.lead.id))!;
+    s.cardPrefs.push({ id: P.lead.id, off: true, byId: P.lead.id, at: iso(0) });
+    const days = occasionsOf(s, P.lead.id, today());
+    expect(days.map((d) => d.occasion)).toContain("anniversary");
+    expect(days.find((d) => d.occasion === "anniversary")!.people.length).toBe(ann.people.length);
   });
   it("a child's card is public only with a parent's OK", () => {
     const s = clone();

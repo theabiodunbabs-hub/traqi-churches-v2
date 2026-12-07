@@ -894,7 +894,9 @@ export type Pledge = {
 
 // ---------------- Round 15: celebration cards ----------------
 export type CardOccasion = "birthday" | "child_birthday" | "teen_birthday" | "anniversary" | "salvation" | "baptism";
-export type CardDesign = "elegant" | "joyful" | "floral" | "bold" | "scripture" | "kids" | "couple" | "milestone";
+export type CardDesign = "namecard" | "spotlight" | "bigtype" | "stamp" | "goldframe" | "script" | "panes" | "numeral" | "seal";
+/** Round 15's first eight designs, still found in saved choices; read through cards.ts normDesign. */
+export type LegacyCardDesign = "elegant" | "joyful" | "floral" | "bold" | "scripture" | "kids" | "couple" | "milestone";
 export type CardSetup = {
   on?: Partial<Record<CardOccasion, boolean>>;
   /** mix: the admin can review; anything not held goes at sendAt. auto: no review. approve: waits for approval. */
@@ -904,12 +906,22 @@ export type CardSetup = {
   /** e.g. "With love from Pastor Ade and the Heirs family" */
   signOff?: string;
   scripture?: boolean;
+  /** The designs the church offers. Blank: all of them. */
+  designs?: CardDesign[];
+  /** The colour style for cards (a hex colour). Blank: the church's own colour. */
+  colour?: string;
 };
 /** A photo for one occasion (kept apart from the profile picture). key: a person's id, or two ids "a|b" for a couple. */
-export type CardPhoto = { id: string; key: string; occasion: CardOccasion; year: number; url: string; byId: string; at: string; via: "self" | "staff" | "link" };
+/** How a photo sits in a card: zoom (1 = fill) and a nudge across and down, in % of the photo box. */
+export type PhotoFit = { z: number; x: number; y: number };
+export type CardPhoto = { id: string; key: string; occasion: CardOccasion; year: number; url: string; byId: string; at: string; via: "self" | "staff" | "link";
+  /** Zoom and position for each design. */ fits?: Partial<Record<CardDesign, PhotoFit>>;
+  /** Keep the photo's own background (don't cut the person out). */ plain?: boolean };
 export type CardRequest = { id: string; token: string; key: string; occasion: CardOccasion; date: string; year: number; askedIds: string[]; status: "open" | "done"; at: string; byId?: string; photoId?: string };
 /** A card's state for one year. Without one, a card goes out at the church's send time. */
 export type CelebrationCard = { id: string; key: string; occasion: CardOccasion; year: number; date: string; design?: CardDesign; message?: string;
   status: "held" | "approved" | "shared"; byId?: string; at: string; sharedAt?: string };
 /** Someone's (or a parent's, for a child) choices about cards. */
-export type CardPrefs = { id: string; off?: boolean; publicOk?: boolean; showAge?: boolean; byId: string; at: string };
+export type CardPrefs = { id: string; off?: boolean; publicOk?: boolean; showAge?: boolean;
+  /** The design they picked for each occasion. Blank: the church chooses. */
+  designs?: Partial<Record<CardOccasion, CardDesign>>; byId: string; at: string };

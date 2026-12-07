@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronDown, Copy, HandHeart, MessageCircle, Monitor, Phone, Plus, Search, Trash2, UserCheck, Users, X } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { Avatar, Badge, Button, Field, Sheet, Toggle, cx, inputCls, toast } from "./ui";
+import { Avatar, Badge, Button, Field, Sheet, Toggle, ToggleRow, cx, inputCls, toast } from "./ui";
 import { ResponseForm, blankAnswers, checkAnswers, type AltarAnswers } from "./altar-form";
 import { WhatsAppIcon } from "./care";
 import { copyText } from "@/lib/share";
@@ -164,7 +164,7 @@ export function UsherCapture({ call, onClose }: { call: AltarCall; onClose: () =
             </div>
             <div className="flex gap-1.5">{([["M", "Male"], ["F", "Female"]] as const).map(([k, l]) => <button type="button" key={k} onClick={() => setF({ ...f, gender: k })} className={cx("min-h-11 flex-1 rounded-xl ring-1", f.gender === k ? "bg-deep text-white ring-deep" : "bg-page ring-line")}>{l}</button>)}</div>
             {call.family === "giving" && <input className={inputCls} value={String(f.answers.amount ?? "")} onChange={(e) => setF({ ...f, answers: { ...f.answers, amount: e.target.value } })} placeholder="Amount or what they're pledging" aria-label="Pledge" />}
-            <Toggle on={needsPastor} onChange={setNeedsPastor} label="Needs a pastor" />
+            <ToggleRow on={needsPastor} onChange={setNeedsPastor} label="Needs a pastor" />
             <p className="text-[12.5px] text-muted">By saving, you confirm they agreed the church may contact them.</p>
             {err && <p className="text-sm text-alert">{err}</p>}
             <Button variant="primary" className="w-full py-3" onClick={quick}><Plus size={16} /> Save and add the next</Button>
@@ -266,7 +266,7 @@ export function TemplateEditor({ template, onClose }: { template: AltarTemplate;
         <Field label="Next steps" hint="Traqi suggests these. Switch off what you don't want.">
           <ul className="divide-y divide-line rounded-2xl ring-1 ring-line">{sentences.map((s) => (
             <li key={s.key} className="space-y-2 px-4 py-3">
-              <Toggle on={s.on} onChange={(v) => set({ steps: { ...t.steps, [s.key]: v } })} label={s.text} />
+              <ToggleRow on={s.on} onChange={(v) => set({ steps: { ...t.steps, [s.key]: v } })} label={s.text} />
               {s.on && s.key === "followup" && <label className="flex items-center gap-2 text-[13.5px] text-ink-soft">Within <input type="number" min={2} max={168} className={cx(inputCls, "w-20 py-1.5")} value={t.settings.within ?? 48} onChange={(e) => set({ settings: { ...t.settings, within: Number(e.target.value) || 48 } })} /> hours</label>}
               {s.on && s.key === "class" && <select className={inputCls} value={t.settings.classId ?? ""} onChange={(e) => set({ settings: { ...t.settings, classId: e.target.value || undefined } })} aria-label="Class"><option value="">Choose a class</option>{state.programmes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}
               {s.on && s.key === "meeting" && (
