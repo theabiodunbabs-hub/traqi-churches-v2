@@ -6,8 +6,8 @@
  * and WhatsApp (a send list for the sender's phone). Each ticked way has its own preview.
  * The pastorate, the admin and messages.bulk send to anyone; a head only to their own department.
  */
-import { useEffect, useMemo, useState } from "react";
-import { BookmarkPlus, Check, CheckCheck, Copy, Mail, Megaphone, MoonStar, RefreshCw, Search, Send, Smartphone, Users, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { BookmarkPlus, Check, Monitor, CheckCheck, Copy, Mail, Megaphone, MoonStar, RefreshCw, Search, Send, Smartphone, Users, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 import { WhatsAppIcon } from "./care";
@@ -41,7 +41,8 @@ export function MessageComposer() {
   const first: EmailDesign = ev ? "event" : toId ? "note" : "bulletin";
   const [a, setA] = useState<Draft>(() => ({
     title: ev ? ev.title : "", body: designStarter(first, starterFor(first, ev?.id)),
-    audience: toId && canAll ? { type: "people", ids: [toId] } : canAll ? { type: "all" } : { type: "group", id: myGroups[0]?.id },
+    // Chosen people or email addresses first, so nothing goes to the whole church by default
+    audience: canAll ? { type: "people", ids: toId ? [toId] : [] } : { type: "group", id: myGroups[0]?.id },
     channels: toId ? ["email", "app"] : ["app", "email"], template: ev ? "event" : toId ? "note" : "bulletin", eventId: ev?.id,
   }));
   const [emailsText, setEmailsText] = useState("");
@@ -80,11 +81,13 @@ export function MessageComposer() {
   const reach = (a.audience.type === "event" ? eventRegs.length : list.length) + (canAll ? emails.ok.length : 0);
   const withEmail = a.audience.type === "event" ? eventRegs.filter((r) => r.email).length : list.filter((p) => p.email).length;
   // Every email address it goes to, once each, so the sender sees exactly who gets it
+  // A typed-in address that belongs to someone in the church gets their name, here and in the email
+  const byEmail = new Map(people.filter((p) => p.email).map((p) => [p.email!.trim().toLowerCase(), p] as const));
   const mailList = (() => {
-    const seen = new Set<string>(); const out: { name: string; email: string }[] = [];
-    const add = (name: string, email?: string) => { const k = email?.trim().toLowerCase(); if (!k || seen.has(k)) return; seen.add(k); out.push({ name, email: email!.trim() }); };
-    if (a.audience.type === "event") eventRegs.forEach((r) => add(r.name, r.email)); else list.forEach((p) => add(fullName(p), p.email));
-    if (canAll) emails.ok.forEach((e) => add("", e));
+    const seen = new Set<string>(); const out: { name: string; email: string; firstName: string }[] = [];
+    const add = (name: string, firstName: string, email?: string) => { const k = email?.trim().toLowerCase(); if (!k || seen.has(k)) return; seen.add(k); out.push({ name, firstName, email: email!.trim() }); };
+    if (a.audience.type === "event") eventRegs.forEach((r) => add(r.name, r.firstName || r.name.split(" ")[0], r.email)); else list.forEach((p) => add(fullName(p), p.firstName, p.email));
+    if (canAll) emails.ok.forEach((e) => { const p = byEmail.get(e.toLowerCase()); add(p ? fullName(p) : "", p?.firstName ?? "", e); });
     return out;
   })();
   const noEmail = (a.audience.type === "event" ? eventRegs.length : list.length) - withEmail;
@@ -115,8 +118,9 @@ export function MessageComposer() {
     toast(shared ? "Saved for the church. Find it under Saved texts." : "Saved as yours. Find it under Saved texts.");
   };
 
-  // The preview: the first person it goes to, or you
+  // The preview: the first person it goes to, or you. The email preview is the first email exactly as it will be sent.
   const sample = picked[0] ?? list[0] ?? me;
+  const mailTo = mailList[0] ?? { name: fullName(me), firstName: me.firstName, email: me.email ?? "" };
   const pr = state.church.profile;
   const church = { name: state.church.name, slug: state.church.slug, color: pr?.color, logo: pr?.logo, accent: pr?.accent, email: pr?.email, phone: pr?.phone, address: pr?.address, city: pr?.city, state: pr?.state, socials: pr?.socials };
   const evId = a.eventId ?? (a.audience.type === "event" ? a.audience.id : undefined);
@@ -126,7 +130,7 @@ export function MessageComposer() {
   const mail = has("email") ? messageEmail(church, typeof window !== "undefined" ? location.origin : "", {
     title: a.title || "Your subject", body: a.body || "Your message appears here.", design: a.template,
     event: a.template === "event" && evObj ? ({ title: evObj.title, start: evObj.start, end: evObj.end, venue: evObj.venue, mode: evObj.mode, slug: evObj.slug } as MessageEvent) : null, signedBy,
-  }, sample.firstName) : null;
+  }, mailTo.firstName) : null;
 
   const valid = !!a.body.trim() && a.channels.length > 0 && reach > 0 && (!has("email") || !!a.title.trim()) && (a.template !== "event" || !has("email") || !!evId);
   const send = async () => {
@@ -340,10 +344,10 @@ export function MessageComposer() {
             <div>
               <div className="mb-2 space-y-0.5 rounded-xl bg-page px-3 py-2 text-[12.5px] ring-1 ring-line">
                 <p className="truncate"><span className="text-muted">From </span>{fromLine}</p>
-                <p className="truncate"><span className="text-muted">To </span>{sample.email || sample.firstName}</p>
+                <p className="truncate"><span className="text-muted">To </span>{mailTo.name && mailTo.email ? `${mailTo.name} <${mailTo.email}>` : mailTo.email || mailTo.name}{mailList.length > 1 ? ` and ${(mailList.length - 1).toLocaleString()} more` : ""}</p>
                 <p className="truncate"><span className="text-muted">Subject </span><b>{mail.subject}</b></p>
               </div>
-              <iframe title="Email preview" srcDoc={mail.html} className="h-[560px] w-full rounded-xl bg-[#f4f3f8] ring-1 ring-line" sandbox="" />
+              <EmailFrame html={mail.html} />
             </div>
           ) : shown === "whatsapp" ? (
             <div className="rounded-2xl bg-[#efeae2] p-4">
@@ -466,4 +470,50 @@ function DeliverySheet({ m, onClose }: { m: Announcement; onClose: () => void })
 /** WhatsApp's *bold*, as it will look. */
 function renderWa(text: string) {
   return text.split(/(\*[^*\n]+\*)/g).map((part, i) => (part.startsWith("*") && part.endsWith("*") && part.length > 2 ? <b key={i}>{part.slice(1, -1)}</b> : part));
+}
+
+/**
+ * The email exactly as it will arrive, on a computer or on a phone. The email is drawn at its real width (a desktop
+ * window, or a 390px phone) and scaled down to fit the panel, so what you see is the layout people get.
+ */
+function EmailFrame({ html }: { html: string }) {
+  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const box = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [room, setRoom] = useState(360);
+  const [height, setHeight] = useState(900);
+  const width = device === "desktop" ? 700 : 390;
+  const scale = Math.min(1, room / width);
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    const ro = new ResizeObserver(([e]) => setRoom(Math.max(200, e.contentRect.width - (device === "mobile" ? 24 : 0))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [device]);
+  // The frame grows to the email's full height, so the whole email shows
+  const measure = () => {
+    const doc = frame.current?.contentDocument;
+    if (!doc) return;
+    const h = Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight ?? 0);
+    if (h) setHeight(h);
+    // Pictures arrive a moment later; measure again when each has loaded
+    doc.querySelectorAll("img").forEach((im) => { if (!im.complete) im.addEventListener("load", measure, { once: true }); });
+  };
+  return (
+    <div>
+      <div className="mb-2 grid grid-cols-2 gap-1 rounded-xl bg-page p-1 ring-1 ring-line" role="tablist" aria-label="Preview on">
+        {([["desktop", "Desktop", Monitor], ["mobile", "Mobile", Smartphone]] as const).map(([k, l, Icon]) => (
+          <button key={k} type="button" role="tab" aria-selected={device === k} onClick={() => setDevice(k)} className={cx("flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[13px] font-medium", device === k ? "bg-surface text-brand shadow-sm ring-1 ring-line" : "text-ink-soft")}>
+            <Icon size={13} /> {l}
+          </button>
+        ))}
+      </div>
+      <div ref={box} className={cx("overflow-hidden", device === "mobile" ? "mx-auto rounded-[28px] bg-ink p-3" : "rounded-xl ring-1 ring-line")}>
+        <div className={cx("mx-auto overflow-hidden", device === "mobile" && "rounded-[18px] bg-white")} style={{ width: width * scale, height: height * scale }}>
+          <iframe ref={frame} title={`Email preview on ${device}`} srcDoc={html} onLoad={measure} sandbox="allow-same-origin allow-popups"
+            style={{ width, height, transform: `scale(${scale})`, transformOrigin: "0 0", border: 0, display: "block" }} />
+        </div>
+      </div>
+    </div>
+  );
 }

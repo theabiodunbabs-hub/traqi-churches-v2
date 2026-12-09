@@ -46,7 +46,14 @@ export async function recipients(db: DB, c: string, a: Audience, emails: string[
       }
     }
   }
-  for (const e of emails.map((x) => x.trim()).filter((x) => EMAIL_RE.test(x)).slice(0, 500)) out.push({ email: e, firstName: "", name: e });
+  // Typed-in addresses: someone in the church with that address is greeted by their own name, as in the preview
+  const typed = emails.map((x) => x.trim()).filter((x) => EMAIL_RE.test(x)).slice(0, 500);
+  const known = new Map<string, string>();
+  if (typed.length) {
+    const { data } = await db.from("people").select("email, first_name").eq("church_id", c).in("email", [...new Set([...typed, ...typed.map(clean)])]);
+    for (const p of data ?? []) if (p.email) known.set(clean(p.email as string), (p.first_name as string) ?? "");
+  }
+  for (const e of typed) out.push({ email: e, firstName: known.get(clean(e)) ?? "", name: e });
   // Once per person, and once per email address
   const seenP = new Set<string>(), seenE = new Set<string>();
   return out.filter((r) => {

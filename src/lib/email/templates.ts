@@ -144,10 +144,15 @@ export const EMAIL_DESIGNS: { key: EmailDesign; name: string; about: string }[] 
   { key: "note", name: "Simple note", about: "Clean and plain, best for one person" },
   { key: "event", name: "Event invite", about: "Date, place, Register and Add to calendar" },
   { key: "celebration", name: "Celebration", about: "A bright celebration card, for good news" },
+  { key: "plain", name: "Blank", about: "Plain text only: no header, footer or colours" },
 ];
-/** {first_name} and {church_name} in a message become the person's name and the church's. */
+/**
+ * {first_name} and {church_name} in a message become the person's name and the church's. Written loosely too:
+ * {First Name}, {firstname}, {{first_name}} and { name } all work, so a placeholder never goes out unfilled.
+ */
 export const personalise = (text: string, firstName: string, church: string) =>
-  text.replace(/\{first_name\}/g, firstName || "friend").replace(/\{church_name\}/g, church).replace(/\{my_name\}/g, "");
+  text.replace(/\{\{?\s*(first[\s_-]?name|name)\s*\}?\}/gi, firstName || "friend")
+    .replace(/\{\{?\s*church[\s_-]?name\s*\}?\}/gi, church).replace(/\{\{?\s*my[\s_-]?name\s*\}?\}/gi, "");
 
 /**
  * What the message box starts with for each design: a greeting, a line to write over and a sign-off, all editable.
@@ -161,6 +166,7 @@ export function designStarter(d: EmailDesign, o: { sender: string; church: strin
     note: ["Hello {first_name},", "", "Write your note here.", "", "Thanks,", by],
     event: ["Hello {first_name},", "", `You're invited to ${o.event?.title ?? "our event"}! We would love to see you there.`, "", "Registration is free, so bring a friend!", "", "Warm regards,", by],
     celebration: ["Hi {first_name},", "", "We have something wonderful to share!", "", "Write your good news here.", "", "With love,", o.church],
+    plain: ["Hello {first_name},", "", "Write your message here.", "", "Thanks,", by],
   };
   return lines[d].join("\n");
 }

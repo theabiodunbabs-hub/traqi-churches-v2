@@ -21,7 +21,7 @@ describe("round 16: message emails", () => {
     for (const d of EMAIL_DESIGNS) {
       const m = messageEmail(church, "https://traqi.church", { title: "Hi {first_name}", body: "Dear {first_name}, welcome to {church_name}.", design: d.key, signedBy: "Pastor Tunde" }, "Ada");
       expect(m.subject).toBe("Hi Ada");
-      expect(m.html).toContain("#7c3aed");
+      if (d.key !== "plain") expect(m.html).toContain("#7c3aed");
       expect(m.html).toContain("Ada, welcome to The Heirs Church.");
       expect(m.text).toContain("welcome to The Heirs Church");
     }
@@ -33,9 +33,33 @@ describe("round 16: message emails", () => {
     expect(m.html).not.toContain("<b>Ada</b>");
     expect(m.html).toContain("&lt;img src=x onerror=alert(1)&gt; &amp; more");
   });
-  it("shows the logo only from an https link (Gmail blocks the rest)", () => {
-    expect(messageEmail(church, "", { title: "t", body: "b", design: "bulletin" }, "Ada").html).toContain("logo.png");
+  it("shows the logo in the header and the footer only when the church uploaded one (https, as Gmail blocks the rest)", () => {
+    expect(messageEmail(church, "", { title: "t", body: "b", design: "bulletin" }, "Ada").html.match(/logo\.png/g)).toHaveLength(2);
     expect(messageEmail({ ...church, logo: "data:image/png;base64,xx" }, "", { title: "t", body: "b", design: "bulletin" }, "Ada").html).not.toContain("data:image");
+    // No logo: no picture and no initials in its place
+    const none = messageEmail({ ...church, logo: null }, "", { title: "t", body: "b", design: "bulletin" }, "Ada").html;
+    expect(none).not.toContain(`alt="The Heirs Church"`);
+    expect(none).not.toContain(">HC<");
+  });
+  it("the footer ends with Sent with Traqi and its logo, with social icons as pictures in the church's colours", () => {
+    const m = messageEmail({ ...church, accent: "#f59e0b", socials: { instagram: "heirs", youtube: "heirs" } }, "https://traqi.church", { title: "t", body: "b", design: "note" }, "Ada").html;
+    expect(m).toContain("Sent with");
+    expect(m).toContain("https://traqi.church/icon-192.png");
+    expect(m).toContain("https://traqi.church/api/email/art/ig?c=7c3aed&amp;a=f59e0b");
+    expect(m).toContain("https://traqi.church/api/email/art/yt?c=7c3aed&amp;a=f59e0b");
+    expect(m).toContain("https://instagram.com/heirs");
+    expect(m).not.toContain("Choose which emails you get");
+    expect(m).not.toContain("Reply to this email to reach us");
+  });
+  it("Blank is the message alone: no header, footer, colours or Traqi line", () => {
+    const m = messageEmail({ ...church, address: "12 Allen Avenue" }, "https://traqi.church", { title: "t", body: "Hello {first_name},\n\nSee www.heirs.church", design: "plain" }, "Ada");
+    expect(m.html).toContain("Hello Ada,");
+    expect(m.html).toContain(`href="https://www.heirs.church"`);
+    for (const x of ["#7c3aed", "12 Allen Avenue", "Sent with", "api/email/art"]) expect(m.html).not.toContain(x);
+  });
+  it("fills in the name however the placeholder is written", () => {
+    for (const ph of ["{first_name}", "{First Name}", "{firstname}", "{{first_name}}", "{ FIRST_NAME }", "{name}"]) expect(personalise(`Hello ${ph},`, "Ada", "Heirs")).toBe("Hello Ada,");
+    expect(personalise("At {Church Name}", "Ada", "Heirs")).toBe("At Heirs");
   });
   it("an event invite has the date, the place and a Register button to the event page", () => {
     const m = messageEmail(church, "https://traqi.church", { title: "Rise", body: "Come!", design: "event", event: { title: "Rise", start: "2026-12-20T09:00:00Z", venue: "Main hall", mode: "physical", slug: "rise" } }, "Ada");
@@ -67,7 +91,7 @@ describe("round 16: message emails", () => {
       const m = messageEmail(c, "", { title: "A very unusual subject line", body: "Hello,\n\nText.", design: d.key }, "Ada");
       expect(m.subject).toBe("A very unusual subject line");
       expect(m.html.replace(/<title>[\s\S]*?<\/title>/, "")).not.toContain("A very unusual subject line");
-      expect(m.html).toContain("12 Allen Avenue, Ikeja");
+      if (d.key !== "plain") expect(m.html).toContain("12 Allen Avenue, Ikeja");
     }
   });
   it("WhatsApp gets the title in bold, then the message, with names filled in", () => {

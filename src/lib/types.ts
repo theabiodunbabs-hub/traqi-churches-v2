@@ -449,7 +449,7 @@ export type MessageChannel = "email" | "whatsapp" | "app";
 /** channel: the one way it's meant for (round 16); none means any. */
 export type MessageTemplate = { id: string; category: TemplateCategory; name: string; body: string; isDefault?: boolean; ownerId?: string; channel?: MessageChannel };
 /** The email designs a message can go out in (round 16). */
-export type EmailDesign = "bulletin" | "letter" | "event" | "note" | "celebration";
+export type EmailDesign = "bulletin" | "letter" | "event" | "note" | "celebration" | "plain";
 /**
  * A message from the pastorate, the admin or a head (Messages, then Announcements). Round 16: it can go to chosen people
  * ("people", with ids) and to typed-in email addresses, by Email, In Traqi and WhatsApp, in an email design.
