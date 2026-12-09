@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { admin, appUrl, cronAllowed, send } from "@/lib/email/server";
+import { admin, appUrl, cronAllowed, send, senderFor } from "@/lib/email/server";
 import { lagosNow, monthlyEmail, type EmailSummary } from "@/lib/email/templates";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export async function GET(req: Request) {
     if (!s) continue;
     for (const r of (who ?? []) as { email: string; firstName: string; kinds: string[] }[]) {
       if (!r.kinds.includes("monthly")) continue;
-      const st = await send(db, c.id, "monthly", r.email, monthlyEmail(s as EmailSummary, appUrl(), r.firstName));
+      const st = await send(db, c.id, "monthly", r.email, monthlyEmail(s as EmailSummary, appUrl(), r.firstName), await senderFor(db, c.id));
       tally[st] = (tally[st] ?? 0) + 1;
     }
   }

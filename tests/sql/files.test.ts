@@ -9,7 +9,7 @@ const file = (f: string) => readFileSync(root + f, "utf8").replace(/\r\n/g, "\n"
 
 describe("the files to run in Supabase", () => {
   it("each round's file is the migration itself", () => {
-    for (const [m, r] of [["0018_round10", 10], ["0019_round11", 11], ["0020_round12", 12], ["0021_round13", 13]] as const) expect(file(`traqi-database-round-${r}.sql`)).toBe(migration(`${m}.sql`).replace(/\r\n/g, "\n"));
+    for (const [m, r] of [["0018_round10", 10], ["0019_round11", 11], ["0020_round12", 12], ["0021_round13", 13], ["0023_round15", 15]] as const) expect(file(`traqi-database-round-${r}.sql`)).toBe(migration(`${m}.sql`).replace(/\r\n/g, "\n"));
   });
   it("build the whole database, can be run again, and match the columns the app saves", async () => {
     const db = await freshDb();

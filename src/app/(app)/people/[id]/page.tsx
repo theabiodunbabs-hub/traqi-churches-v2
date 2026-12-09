@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useRef } from "react";
-import { ArrowLeft, Camera, Check, Copy, Crown, Lock, MoreHorizontal, Pencil, Plane, Share2, Trash2, UserMinus, UserPlus, Undo2 } from "lucide-react";
+import { ArrowLeft, Camera, Check, Copy, Crown, Lock, MoreHorizontal, Pencil, Plane, Send, Share2, Trash2, UserMinus, UserPlus, Undo2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useWords } from "@/components/theme";
 import { Avatar, Badge, Button, Empty, Field, FieldGroup, JourneyTrack, Panel, Sheet, Toggle, cx, inputCls, toast, confirmAsk } from "@/components/ui";
@@ -86,6 +86,11 @@ export default function Profile() {
               <p className="mt-1 text-ink-soft">{[p.occupation, p.location, roles.length ? roles.join(", ") : null].filter(Boolean).join(" · ")}</p>
             </div>
             <div className="flex gap-2">
+              {p.id !== me.id && !p.isChild && !p.inactive && (
+                // Round 15: the pastorate and the admin write a message (email, Inbox, WhatsApp); everyone else opens their Inbox
+                <Link href={access.isPastoral || access.isAdmin || access.can("messages.bulk") ? `/messages?to=${p.id}` : access.isMemberOnly ? `/people?tab=inbox&to=${p.id}` : `/messages?tab=inbox&to=${p.id}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-surface px-3.5 py-2 text-sm font-medium ring-1 ring-line hover:ring-ink/20"><Send size={15} /> Message</Link>
+              )}
               {p.id !== me.id && !p.isChild && <ReachOut person={p} message={fcase?.stage === "new" ? messages.welcome(p, state.church.name) : `Hello ${p.firstName}, `} canContact={contacts} />}
               {canEdit && <Button onClick={() => setEditing(true)}><Pencil size={15} /> Edit</Button>}
               {(isUnconfirmed(p) || p.notConfirmed) && access.confirmsJoiners && <Button onClick={() => { confirmPeople([p.id]); toast(`${p.firstName} confirmed`); }}><Check size={15} /> Confirm</Button>}

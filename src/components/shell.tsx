@@ -25,6 +25,7 @@ import { currentChurchId, isOwnerLive, myChurches } from "@/lib/live";
 import { notificationsFor, welfareAction, welfareVisible, type Note } from "@/lib/domain";
 import { settingsPages } from "@/lib/settings-pages";
 import { Preloader } from "./preloader";
+import { unreadCount, useInboxPoll } from "./inbox";
 import { AboutYou, aboutAnswers, type About } from "./about-you";
 import { allowed, ask, searchAll, type Answer } from "@/lib/ask";
 
@@ -74,6 +75,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const seen = useSeen(me?.id);
   const unread = notes.filter((n) => !seen.has(n.key)).length;
   const overdue = useMemo(() => state.cases.filter((c) => c.stage === "new" && hoursSince(c.createdAt) > 48).length, [state.cases]);
+  // Round 15: new messages in the Inbox (checked every minute on the live site)
+  useInboxPoll();
+  const inboxUnread = unreadCount(state.inbox, me?.id);
 
   if (mode === "live" && ready && authStatus === "error") return <LoadError onRetry={reload} />;
   if (!ready || !me || !access) return <ShellSkeleton />;
@@ -95,7 +99,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       { href: "/people?tab=people", label: "Everyone", icon: Users, show: () => true },
       { href: "/people?tab=connect", label: connectName(state.church.profile), icon: Users, show: () => true },
       { href: "/people?tab=niche", label: "Niche", icon: Users, show: () => true },
-      { href: "/messages", label: "Messages", icon: MessageCircle, show: (a) => !a.isMemberOnly },
+      { href: "/people?tab=inbox", label: "Inbox", icon: MessageCircle, show: (a) => a.isMemberOnly, badge: inboxUnread || undefined },
+      { href: "/messages", label: "Messages", icon: MessageCircle, show: (a) => !a.isMemberOnly, badge: inboxUnread || undefined },
     ] },
     { key: "follow", label: "Follow-up", icon: Sprout, items: [
       { href: "/first-timers", label: w.firstTimers, icon: Sprout, show: (a) => a.seesAllCases || a.assignsCases || state.cases.some((c) => c.assigneeId === me.id || c.helperIds?.includes(me.id)), badge: access.assignsCases ? overdue : undefined },
@@ -190,6 +195,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     </div>
   );
 
+  // Round 15: the Inbox, in Messages for the pastorate, the admin and heads, and in People for members and workers
+  const inboxBtn = (cls: string) => (
+    <Link href={access.isMemberOnly ? "/people?tab=inbox" : "/messages?tab=inbox"} onClick={() => window.dispatchEvent(new Event("traqi:inbox"))} className={cx("relative rounded-xl p-2 transition", cls)} aria-label={`Inbox${inboxUnread ? `, ${inboxUnread} unread` : ""}`} title="Inbox">
+      <MessageCircle size={19} />
+      {inboxUnread > 0 && <span className="pop absolute -right-0.5 -top-0.5 flex min-w-[18px] items-center justify-center rounded-full bg-alert px-1 text-[12px] font-bold leading-[18px] text-white ring-2 ring-[var(--color-deep)]">{inboxUnread > 9 ? "9+" : inboxUnread}</span>}
+    </Link>
+  );
   const bellBtn = (cls: string) => (
     <button type="button" onClick={() => { setBell(true); }} className={cx("relative rounded-xl p-2 transition", cls)} aria-label={`Notifications${unread ? `, ${unread} new` : ""}`}>
       <Bell size={19} />
@@ -215,6 +227,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Search size={15} /> {staff ? "Search or ask" : "Ask Traqi"}
             <kbd className="ml-auto rounded-md bg-white/10 px-1.5 text-[12px] text-white/70">⌘K</kbd>
           </button>
+          {inboxBtn("bg-white/[.07] text-white/80 hover:bg-white/[.11] hover:text-white")}
           {bellBtn("bg-white/[.07] text-white/80 hover:bg-white/[.11] hover:text-white")}
         </div>
         {canAdd && (
@@ -235,6 +248,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
         <span className="ml-auto" />
         <button type="button" onClick={() => setPalette(true)} className="rounded-xl p-2.5 hover:bg-white/10" aria-label="Search or ask"><Search size={19} /></button>
+        {inboxBtn("hover:bg-white/10")}
         {bellBtn("hover:bg-white/10")}
       </header>
 

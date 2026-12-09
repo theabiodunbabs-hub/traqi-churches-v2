@@ -112,7 +112,10 @@
   "template",
   "profile",
   "verified",
-  "city"
+  "city",
+  "email_handle",
+  "email_name",
+  "email_reply_to"
  ],
  "class_sessions": [
   "id",
@@ -151,7 +154,11 @@
   "subject",
   "status",
   "detail",
-  "at"
+  "at",
+  "ref",
+  "resend_id",
+  "delivered_at",
+  "event_at"
  ],
  "enrolments": [
   "id",
@@ -528,6 +535,16 @@
   "church_id",
   "data",
   "circle_id",
+  "updated_at"
+ ],
+ "inbox": [
+  "id",
+  "church_id",
+  "data",
+  "person_id",
+  "from_id",
+  "message_id",
+  "read_at",
   "updated_at"
  ]
 }

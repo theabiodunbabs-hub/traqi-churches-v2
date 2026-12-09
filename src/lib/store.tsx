@@ -146,7 +146,7 @@ type Store = {
 export type FamilyInput = { kind: "child" | "spouse"; firstName: string; lastName: string; gender: "M" | "F"; birthday?: string; school?: string; phone?: string };
 
 export type ListKey = "meetings" | "headcounts" | "attendance" | "away" | "welfare" | "programmes" | "sessions" | "enrolments" | "events" | "registrations"
-  | "counts" | "lodgements" | "transfers" | "templates" | "announcements" | "wishes" | "invites" | "appFeedback" | "prayers" | "downloads"
+  | "counts" | "lodgements" | "transfers" | "templates" | "announcements" | "wishes" | "inbox" | "invites" | "appFeedback" | "prayers" | "downloads"
   | "outreaches" | "outreachContacts" | "challenges" | "churchInvites" | "funds" | "counsel" | "eventNotes" | "rsvps" | "eventChallenges" | "equipment"
   | "budgetTasks" | "issues" | "stockTakes" | "loans" | "testimonies" | "relationships" | "childSafety" | "childCustody" | "childCheckins" | "circles" | "circleMembers" | "circleLinks";
 

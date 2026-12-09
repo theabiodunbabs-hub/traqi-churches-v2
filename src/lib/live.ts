@@ -7,6 +7,7 @@ import { supabase } from "./supabase";
 import { namesFromGoogle, type MemberStatus } from "./event-join";
 import { DEFAULT_PROFILE, emptyCollections } from "./seed-more";
 import type { SeedState } from "./seed";
+import type { InboxItem } from "./types";
 import type { Activity, CareNote, Church, Contact, FollowCase, Group, Household, Person, Placement, Role, RoleAssignment, WelfareRequest, CounselRequest } from "./types";
 import { keyOf, type ListKey } from "./store";
 import type { InviteFace, InviteFeed } from "./invites";
@@ -36,6 +37,8 @@ const JSON_TABLES: { key: ListKey; table: string; cols: (x: Record<string, unkno
   { key: "templates", table: "message_templates", cols: (x) => ({ owner_id: x.ownerId ?? null }) },
   { key: "announcements", table: "announcements", cols: (x) => ({ by_id: x.byId }) },
   { key: "wishes", table: "wishes", cols: (x) => ({ person_id: x.personId }) },
+  // Round 15: the Inbox. Names and times are set by the database; only "read" changes once sent.
+  { key: "inbox", table: "inbox", cols: (x) => ({ person_id: x.personId, from_id: x.fromId ?? null, message_id: x.messageId ?? null, read_at: x.readAt ?? null }) },
   { key: "invites", table: "invites", cols: (x) => ({ person_id: x.personId, used_at: x.usedAt ?? null }) },
   { key: "appFeedback", table: "app_feedback", cols: (x) => ({ by_id: x.byId }) },
   { key: "prayers", table: "prayer_requests", cols: (x) => ({ person_id: x.personId }) },
@@ -640,4 +643,11 @@ export async function testimonyPublicLive(slug: string, p: Record<string, unknow
   const { data, error } = await db().rpc("testimony_public", { p_slug: slug, p });
   if (error) throw new Error(error.message);
   return data as { ok: boolean; new: boolean };
+}
+
+/** Round 15: the signed-in person's Inbox, read again (new messages since the church was loaded). The database shows only their own. */
+export async function inboxLive(church: string): Promise<InboxItem[]> {
+  const { data, error } = await db().from("inbox").select("data, read_at").eq("church_id", church).order("updated_at", { ascending: false }).limit(1000);
+  if (error) return [];
+  return ((data ?? []) as Row[]).map((r) => ({ ...(r.data as InboxItem), readAt: (r.read_at as string) ?? undefined }));
 }

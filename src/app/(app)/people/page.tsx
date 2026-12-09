@@ -24,13 +24,14 @@ import { ChevronDown, Pencil, Plus } from "lucide-react";
 import { DeptAboutCard } from "@/components/department-extras";
 import { ChatLinkButtons, ChatLinksEditor, readyLinks } from "@/components/chat-links";
 import { allLinks } from "@/lib/chat-links";
+import { Inbox, unreadCount } from "@/components/inbox";
 import type { ChatLink } from "@/lib/types";
 import { telLink, waLink } from "@/lib/format";
 
-type Tab = "people" | "connect" | "dept" | "niche";
+type Tab = "people" | "connect" | "dept" | "niche" | "inbox";
 
 /**
- * People (round 14): one page, four tabs. Everyone opens on the tab most useful to them: a pastor on People,
+ * People (round 14): one page, four tabs (round 15: members and workers have a fifth, their Inbox). Everyone opens on the tab most useful to them: a pastor on People,
  * a worker on their department, a member on Connect. Highest roles are listed first.
  */
 export default function PeoplePage() {
@@ -39,7 +40,7 @@ export default function PeoplePage() {
   const [tab, setTab] = useState<Tab | null>(null);
   useEffect(() => {
     const t = new URLSearchParams(location.search).get("tab") as Tab | null;
-    if (t && ["people", "connect", "dept", "niche"].includes(t)) setTab(t);
+    if (t && ["people", "connect", "dept", "niche", "inbox"].includes(t)) setTab(t);
   }, []);
   // The sidebar's Connect and Niche links change the address without reloading
   useEffect(() => {
@@ -50,6 +51,8 @@ export default function PeoplePage() {
     return () => { window.removeEventListener("popstate", read); clearInterval(i); };
   }, []);
   if (!access || !me) return null;
+  // The pastorate, the admin and heads read their Inbox in Messages
+  if (tab === "inbox" && !access.isMemberOnly) { location.replace(`/messages?tab=inbox${location.search.includes("to=") ? `&to=${new URLSearchParams(location.search).get("to")}` : ""}`); return null; }
   const everyone = viewerOf(state, access).everyone;
   const cur: Tab = tab ?? defaultTab(state, access);
   const pick = (t: Tab) => { setTab(t); history.replaceState(null, "", `/people?tab=${t}`); window.dispatchEvent(new Event("traqi:url")); };
@@ -59,12 +62,15 @@ export default function PeoplePage() {
     { key: "connect" as Tab, label: `Your ${connectName(state.church.profile)}` },
     { key: "dept" as Tab, label: `Your ${w.department}` },
     { key: "niche" as Tab, label: "Your Niche" },
+    // Round 15: members and workers read and send messages here
+    ...(access.isMemberOnly ? [{ key: "inbox" as Tab, label: "Inbox", count: unreadCount(state.inbox, me.id) || undefined }] : []),
   ];
   const brief: Record<Tab, string | null> = {
     people: null,
     connect: `Connect with people in ${state.church.name} who live around you.`,
     dept: `This is where the ${w.lower("department")} you serve in shows, with the people you serve with.`,
     niche: `${nicheName(state.church.profile)}: meet people in ${state.church.name} who work in the same field as you.`,
+    inbox: `Messages from ${state.church.name}, and from anyone in it. Send a message to anyone on Traqi, or on WhatsApp when you have their number.`,
   };
   return (
     <div>
@@ -76,6 +82,7 @@ export default function PeoplePage() {
         {cur === "connect" && <ConnectTab />}
         {cur === "dept" && <DeptTab />}
         {cur === "niche" && <NicheTab />}
+        {cur === "inbox" && <Inbox />}
       </div>
     </div>
   );

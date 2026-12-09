@@ -3,6 +3,8 @@
  * and sent from the server. Times are in WAT (Lagos) with AM/PM.
  * Never includes care notes, welfare details or prayer requests: only counts.
  */
+import type { EmailDesign } from "../types";
+
 export type EmailSummary = {
   church: { name: string; slug: string; color?: string | null; logo?: string | null };
   lastSunday: string | null; attendance: number; attendancePrev: number; goal?: number | null;
@@ -13,7 +15,7 @@ export type EmailSummary = {
   classesFinishedMonth: number; people: number; serving: number;
 };
 export type Email = { subject: string; html: string; text: string };
-export type EmailKind = "daily" | "monday" | "monthly" | "event_reminder" | "test" | "brief";
+export type EmailKind = "daily" | "monday" | "monthly" | "event_reminder" | "test" | "brief" | "message";
 /** Round 13: one pastor's week, from email_brief. Counts and names only: never care notes, welfare details or prayer requests. */
 export type BriefData = { call: { name: string; missed: number }[]; testimonies: number; budgets: number; welfare: number };
 
@@ -133,3 +135,41 @@ export function lagosNow(d = new Date()) {
 /** No emails between 10:00 PM and 6:00 AM WAT. */
 export const quietHours = (hour: number) => hour >= 22 || hour < 6;
 export const FREE_DAILY_CAP = 100;
+
+// ---------------- Round 15: messages from Messages, in the design the sender picks ----------------
+export type { EmailDesign };
+export const EMAIL_DESIGNS: { key: EmailDesign; name: string; about: string }[] = [
+  { key: "bulletin", name: "Bulletin", about: "Headings and lists, for news and notices" },
+  { key: "letter", name: "Pastor's letter", about: "Warm and personal, signed by you" },
+  { key: "note", name: "Simple note", about: "Clean and plain, best for one person" },
+  { key: "event", name: "Event invite", about: "Date, place, Register and Add to calendar" },
+  { key: "celebration", name: "Celebration", about: "A bright celebration card, for good news" },
+];
+/** {first_name} and {church_name} in a message become the person's name and the church's. */
+export const personalise = (text: string, firstName: string, church: string) =>
+  text.replace(/\{first_name\}/g, firstName || "friend").replace(/\{church_name\}/g, church).replace(/\{my_name\}/g, "");
+
+/**
+ * What the message box starts with for each design: a greeting, a line to write over and a sign-off, all editable.
+ * Only the header and the footer of the email are fixed. {first_name} becomes each person's own name.
+ */
+export function designStarter(d: EmailDesign, o: { sender: string; church: string; event?: { title: string } | null }): string {
+  const by = o.sender.trim() || o.church;
+  const lines: Record<EmailDesign, string[]> = {
+    bulletin: ["Hello {first_name},", "", `Here's what's happening at ${o.church} this week.`, "", "This week:", "- Sunday service", "- Midweek service", "", "See you on Sunday!", "", "God bless,", by],
+    letter: ["Dear {first_name},", "", "Write your letter here.", "", "With love,", by],
+    note: ["Hello {first_name},", "", "Write your note here.", "", "Thanks,", by],
+    event: ["Hello {first_name},", "", `You're invited to ${o.event?.title ?? "our event"}! We would love to see you there.`, "", "Registration is free, so bring a friend!", "", "Warm regards,", by],
+    celebration: ["Hi {first_name},", "", "We have something wonderful to share!", "", "Write your good news here.", "", "With love,", o.church],
+  };
+  return lines[d].join("\n");
+}
+/** True when the message is still one of the starters (or empty), so picking another design may replace it. */
+export const isStarter = (body: string, o: Parameters<typeof designStarter>[1]) =>
+  !body.trim() || EMAIL_DESIGNS.some((x) => designStarter(x.key, o).trim() === body.trim());
+
+// The designs themselves are in ./designs (messageEmail).
+
+/** How the same message reads on WhatsApp: the title in bold, then the message. */
+export const whatsappText = (title: string, body: string, firstName: string, church: string) =>
+  `${title.trim() ? `*${personalise(title, firstName, church).trim()}*\n\n` : ""}${personalise(body, firstName, church).trim()}`;

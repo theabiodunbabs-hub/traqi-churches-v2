@@ -24,7 +24,7 @@ export default function Templates() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHeader title="Message templates" sub="Ready-made messages for WhatsApp. Choose one, tweak it, send. Church versions are shared; yours are just for you." />
+      <PageHeader title="Message templates" sub="Ready-made messages for WhatsApp, and saved texts for Messages (Email, In Traqi, WhatsApp). Church versions are shared; yours are just for you." />
       <div className="grid gap-5 md:grid-cols-[230px_1fr]">
         <nav className="card h-fit p-2">
           {cats.map((c) => {
@@ -51,6 +51,7 @@ export default function Templates() {
     const editable = t.ownerId === me!.id || manage;
     const [body, setBody] = useState(t.body);
     const [name, setName] = useState(t.name);
+    const [channel, setChannel] = useState<MessageTemplate["channel"] | "">(t.channel ?? "");
     const open = editing === t.id;
     return (
       <Panel>
@@ -58,6 +59,7 @@ export default function Templates() {
           {open ? <input className={cx(inputCls, "w-48 py-1.5")} value={name} onChange={(e) => setName(e.target.value)} /> : <p className="font-display text-[17px] font-semibold">{t.name}</p>}
           {t.isDefault && <Badge tone="brand">Default</Badge>}
           {t.ownerId && <Badge tone="glow"><Star size={11} /> Yours</Badge>}
+          {t.channel && <Badge>{t.channel === "app" ? "In Traqi" : t.channel === "email" ? "Email" : "WhatsApp"}</Badge>}
           <span className="ml-auto flex gap-1">
             {!open && editable && <Button variant="ghost" onClick={() => setEditing(t.id)}>Edit</Button>}
             {!open && manage && !t.isDefault && !t.ownerId && <Button variant="ghost" onClick={() => { list.forEach((x) => x.isDefault && put("templates", { ...x, isDefault: false })); put("templates", { ...t, isDefault: true }, "changed a default template"); toast("Default changed"); }}>Make default</Button>}
@@ -67,8 +69,15 @@ export default function Templates() {
         {open ? (
           <div className="mt-3 space-y-3">
             <textarea className={cx(inputCls, "min-h-32")} value={body} onChange={(e) => setBody(e.target.value)} />
+            {t.category === "announcement" && (
+              <label className="flex items-center gap-2 text-[14px]"><span className="text-ink-soft">For</span>
+                <select className={cx(inputCls, "w-48 py-1.5")} value={channel} onChange={(e) => setChannel(e.target.value as MessageTemplate["channel"] | "")}>
+                  <option value="">Any way</option><option value="email">Email</option><option value="app">In Traqi</option><option value="whatsapp">WhatsApp</option>
+                </select>
+              </label>
+            )}
             <div className="flex flex-wrap gap-1.5">{BLANKS.map(([k, l]) => <button type="button" key={k} onClick={() => setBody(`${body}{${k}}`)} className="rounded-full bg-page px-2.5 py-1 text-[12px] ring-1 ring-line hover:ring-brand">+ {l}</button>)}</div>
-            <div className="flex gap-2"><Button variant="primary" onClick={() => { put("templates", { ...t, body, name: name.trim() || t.name }, t.ownerId ? undefined : "edited a message template"); setEditing(null); toast("Saved"); }}>Save</Button><Button variant="ghost" onClick={() => setEditing(null)}>Cancel</Button></div>
+            <div className="flex gap-2"><Button variant="primary" onClick={() => { put("templates", { ...t, body, name: name.trim() || t.name, channel: channel || undefined }, t.ownerId ? undefined : "edited a message template"); setEditing(null); toast("Saved"); }}>Save</Button><Button variant="ghost" onClick={() => setEditing(null)}>Cancel</Button></div>
           </div>
         ) : null}
         <div className="mt-3 rounded-2xl rounded-tl-md bg-[#e7fbe9] px-4 py-3 text-[14.5px] leading-relaxed">{fill(open ? body : t.body, sample)}</div>

@@ -5,7 +5,7 @@
 
 **Follow every person from their first visit to leadership, and give every pastor a clear view of the people in their care.**
 
-![Version](https://img.shields.io/badge/spec-v14.5-4F46E5) ![Stack](https://img.shields.io/badge/Next.js-15-black) ![React](https://img.shields.io/badge/React-19-61DAFB) ![DB](https://img.shields.io/badge/Supabase-Postgres-3ECF8E) ![Tests](https://img.shields.io/badge/tests-289%20passing-22C55E)
+![Version](https://img.shields.io/badge/spec-v15.2-4F46E5) ![Stack](https://img.shields.io/badge/Next.js-15-black) ![React](https://img.shields.io/badge/React-19-61DAFB) ![DB](https://img.shields.io/badge/Supabase-Postgres-3ECF8E) ![Tests](https://img.shields.io/badge/tests-343%20passing-22C55E)
 
 </div>
 
@@ -826,7 +826,13 @@ flowchart TB
 | ID | Requirement |
 |---|---|
 | MSG-1 | Birthdays and anniversaries list who already sent wishes ("already sent by"), so a person isn't greeted twice. |
-| MSG-2 | Announcements go to everyone, a department, a stage, a course or an event, by email, WhatsApp or in-app. They respect **quiet hours** and can be scheduled. |
+| MSG-2 | Messages (Messages, then **Announcements and emails**; heads of department see it as *Announcements*) go to everyone, a department, a stage, a course, an event, **chosen people**, or **email addresses typed in by hand** (people not on Traqi), by **Email**, **In Traqi** and **WhatsApp**, one or more at once. The pastorate, the admin and `messages.bulk` send to anyone; a head only to their own department (checked by the server and by the `announcements` rules). Email from Messages goes **at once, at any hour**; between 10:00 PM and 6:00 AM the sender may switch on *Hold the email until 7:00 AM* (quiet hours still apply to automatic emails: reminders, daily and monthly). A message is never sent twice (`email_log.ref`, `inbox.message_id`). Round 15. |
+| MSG-2a | **Email**: sent by the server (`/api/messages/send`) through Resend's batch API from the church's own address, one personal copy each (`{first_name}` filled in), in one of five designs: Bulletin (headings and lists), Pastor's letter (serif, signed with the sender's initials), Simple note (plain, with a coloured edge), Event invite (a Save the date card with date, time and place, and Register and Add to calendar buttons), Celebration (a bright card in the church's colours, *Let's celebrate!*). Every design has the **same fixed header**, a solid block in the church's theme colour with its logo (or initials), name and address, and the **same fixed footer** (address, phone, email, social links, *Choose which emails you get*, *Sent with Traqi*). The **subject is not repeated** inside the email; it is the subject line only. **Everything between header and footer is the sender's**: picking a design fills the message box with a starting greeting (*Hello {first_name},*) and sign-off (*With love,* and the sender's name), which they change freely; nothing is added that they can't edit. The text is styled automatically (`src/lib/email/designs.ts`): the greeting is bold, `Heading:` lines become coloured labels, `- ` or `1.` lines become bullet or numbered lists, `Label: value` lines get a bold label, quoted lines and Bible references (e.g. *Jeremiah 29:11*) become a quote card, `**bold**` and `_italic_` work, links and emails become clickable, and the sign-off is set apart. Replies go to the church's Reply-To. Each ticked way has its own **preview** (the real email with From and Subject, a WhatsApp bubble, an Inbox card). **Emails it goes to**: with Email ticked, the composer lists every address the message will reach (name and email, once each, scrollable), for the whole church, a department, a stage, a class, an event or chosen people, and says how many have no email address. Sending to **more than 10 email addresses asks once more** (*Send this email to 240 people?*). |
+| MSG-2b | **The church's email address** (Settings, then Email): `Name <handle@traqi.church>`, e.g. *The Heirs Church <heirs@traqi.church>*. Neither part has to match the registered name. Handles are unique across Traqi, 2 to 40 lowercase letters, numbers, dots or dashes; words like admin, support and hello are kept back. New churches start with their slug. Only the lead pastor or `roles.manage` changes it (`/api/email/sender`). Each sender may set **their own sending name** (`prefs.emailName`, e.g. *Pastor Tunde Bello*), which replaces the church's name in front of the address when they send. Reminders and leader emails always use the church's name. |
+| MSG-2e | **Delivery** (each message in *Sent before*, then *Delivery*): every email with its latest state and time: *Not sent* (with the reason: sending off, daily limit, refused), *Sent, waiting for delivery* (✓, Resend accepted it), *Delivered* (✓✓, with the time the recipient's provider received it), *Delayed*, *Not delivered* (bounced, with the reason), *Delivered, marked as spam*. Resend reports these through a signed webhook (`/api/email/webhook`, `RESEND_WEBHOOK_SECRET`); `email_log` keeps `resend_id`, `delivered_at`, `event_at`. In Traqi shows who has the message and when they read it (`message_delivery`). Opens aren't tracked (tracking is off so emails don't look like spam). |
+| MSG-2c | **WhatsApp** stays manual and free: after sending, a send list with one button per person opens WhatsApp to their number with the message written for them, plus *Copy for broadcast or group*. Automatic WhatsApp (Meta's Business Platform) is not built. |
+| MSG-2d | **Saved texts**: message templates in the *Announcements and messages* category, each for any way or one (Email, In Traqi, WhatsApp). Pick one to start; *Save this text* keeps the current one (for the church with `messages.bulk`, otherwise as yours). |
+| MSG-6 | **The Inbox** (`inbox` table): every person's messages, as conversations. The pastorate, the admin and heads find it as the **third tab of Messages** (Celebrations, Announcements and emails, Inbox, Your notifications); members and workers as the **last tab of People** (People, Connect, Department, Niche, Inbox). A message icon with the unread count sits beside the bell. **Any member can message any other adult in the church** on Traqi (found with the people search), and reply. **WhatsApp** shows only when the round 14 rules already give that viewer the person's number. The database sets the sender's name and the time, allows only *read* to change, keeps messages to the two people in them, and stops more than 30 messages an hour from one person. |
 | MSG-3 | **WhatsApp templates** by category, with versions, church defaults and personal favourites. They are used on every WhatsApp tap. |
 | MSG-4 | **In-app notices** are worked out from the data (`notificationsFor`), and seen keys are kept per device. Prefixes include `cmt-` (committee appointment), `cmm-` (committee meeting), `duty-` (event duty) and `dm-` (department meeting), plus new roles, approvals, joiners, welfare, counselling and fund requests. |
 | MSG-5 | Each person sets their own notification choices: announcements, nudge emails, report emails, all email. |
@@ -849,7 +855,8 @@ gantt
 ```
 
 - Emails carry **counts only**, never care notes, welfare details or prayer requests.
-- Sending stops before the provider's daily limit (100 a day on Resend's free plan). While `EMAIL_SENDING` isn't `on`, every email is logged in `email_log` as *skipped*.
+- Sending stops before the daily limit (`EMAIL_DAILY_CAP`, else 100 a day on Resend's free plan). While `EMAIL_SENDING` isn't `on`, every email is logged in `email_log` as *skipped*.
+- Round 15: every email (daily, Monday, brief, month-end, event reminders, tests and messages) comes from the church's own address with Reply-To. The 7:00 AM job also sends messages held back by quiet hours.
 
 ---
 
@@ -931,7 +938,7 @@ erDiagram
 | Events | `events`, `registrations`, `event_notes`, `event_challenges`, `invite_codes` and `invite_faces` (server only) |
 | Money | `service_counts`, `lodgements`, `transfers`, `fund_requests`, `equipment` |
 | Care | `welfare_requests`, `welfare_minutes`, `counsel_requests`, `counsel_private`, `prayer_requests` |
-| Communication | `message_templates`, `announcements`, `wishes`, `church_invites`, `email_log` |
+| Communication | `message_templates`, `announcements`, `wishes`, `church_invites`, `email_log` (with `ref`), `inbox` (round 15) |
 | Audit & feedback | `download_log`, `app_feedback` |
 
 Committee, duty teams, check-in link and day plans live inside `events.data`. Each registration's check-in log lives inside `registrations.data`.
@@ -953,6 +960,7 @@ Committee, duty teams, check-in link and day plans live inside `events.data`. Ea
 | People directory (round 14) | `people_directory`, `connect_suggestions`, `set_circle_settings`, `in_circle`, `leads_circle`, `runs_connect`, `runs_niches`, `manages_circle`, `circle_guard`, `circle_member_guard`, `dir_rank`, `is_key_person`, `shares_dept`, `shares_connect`, `heads_anything`, `sees_all_people` |
 | Guards | `people_self_guard`, `role_change_guard`, `role_perm_guard` |
 | Email & owner | `email_recipients`, `email_summary`, `email_event_reminders`, `lagos_today`, `owner_stats`, `set_church_verified` |
+| Messages (round 15) | `sends_messages`, `heads_group`, `can_message`, `inbox_guard`, `set_email_handle`, `message_delivery` |
 
 ### 15.4 Migrations
 
@@ -974,6 +982,7 @@ Committee, duty teams, check-in link and day plans live inside `events.data`. Ea
 | `0020_round12` | Round 12: `equipment`, `fund_guard`, standing in for a missing head (also `traqi-database-round-12.sql`) |
 | `0021_round13` | Round 13: branch privacy, households, budgets (`fund_guard` v2, `budget_tasks`), equipment issues, stock-takes, loans and gate passes, testimonies and voice notes, family links, child safety, custody and check-ins, the weekly brief email (also `traqi-database-round-13.sql`) |
 | `0022_round14` | Round 14: Connect groups and Professional Niches (`circles`, `circle_members`, `circle_links`), the people directory with phone rules and search (also `traqi-database-round-14.sql`) |
+| `0023_round15` | Round 15: each church's email address (`churches.email_handle`, `email_name`, `email_reply_to`), `email_log.ref`, delivery (`email_log.resend_id`, `delivered_at`, `event_at`, `message_delivery`), the `inbox`, and who may send and read messages (also `traqi-database-round-15.sql`) |
 | `0014_event_form_names` | Round 6: `register_event` saves first and last name and the alternative number, and requires email (also `traqi-database-round-6.sql`) |
 
 ---
@@ -996,7 +1005,7 @@ Committee, duty teams, check-in link and day plans live inside `events.data`. Ea
 | ⚡ Performance | NFR-P1 | Sign-in loads the church in one trip. Saves write only what changed. |
 | | NFR-P2 | The church's colours paint first, with no flash of the default theme. |
 | 🌐 Availability | NFR-A1 | Offline page cache. A dropped connection keeps the last copy on screen. |
-| 🧪 Quality | NFR-Q1 | `npm test` must pass (289 tests) and `tsc` must be clean before release. Every saved field must be a real database column (`tests/db-columns.json`). |
+| 🧪 Quality | NFR-Q1 | `npm test` must pass (343 tests) and `tsc` must be clean before release. Every saved field must be a real database column (`tests/db-columns.json`). |
 | 📈 Scale | NFR-X1 | Multi-tenant by `church_id`, with branches and regions for networks. Plans by member count (free in early access). |
 
 ---
@@ -1027,7 +1036,10 @@ Always run the database update **before** deploying code that needs it. Each rou
 | `NEXT_PUBLIC_DEMO_URL` | Optional "Try the sample church" button | Landing page |
 | `SUPABASE_SECRET_KEY` | Server-only secret key | Scheduled emails |
 | `CRON_SECRET` | Authenticates Vercel Cron | Scheduled emails |
-| `RESEND_API_KEY` · `EMAIL_FROM` · `EMAIL_SENDING` | Email provider, sender, on/off switch | Sending email |
+| `RESEND_API_KEY` · `EMAIL_FROM` · `EMAIL_SENDING` | Email provider, fallback sender for system emails, on/off switch | Sending email |
+| `EMAIL_DOMAIN` | The verified sending domain (default `traqi.church`); churches send as `handle@EMAIL_DOMAIN` | Sending email |
+| `EMAIL_DAILY_CAP` | Emails a day before Traqi holds the rest (default 100; e.g. 1600 on Resend Pro) | Sending email |
+| `RESEND_WEBHOOK_SECRET` | Signing secret of the Resend webhook pointing at `/api/email/webhook` | Delivery ticks |
 
 Without the two Supabase values the app runs in **demo mode**.
 
@@ -1086,6 +1098,9 @@ preview/           single-file click-through preview (npm run preview:build)
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-12-09 | 15.2 | **New email designs, and seeing who gets an email.** The five message designs were redesigned: one fixed header for all (a solid block in the church's theme colour with its logo, name and address) and one fixed footer (contacts, socials, *Sent with Traqi*); the subject is no longer repeated inside the email; the celebration keeps a bright *Let's celebrate!* card and the event invite a Save the date card with Add to calendar. Everything between header and footer is now editable: each design starts the message with a greeting and sign-off the sender can change (`designStarter` in `src/lib/email/templates.ts`), and the typed text is styled smartly (bold greeting, headings, lists, labels, Bible-verse quotes, links). In Messages the tab is now *Announcements and emails* for the pastorate and the admin; with Email ticked it lists every email address the message will go to, and sending to more than 10 asks to confirm. No database change. Tests: 343 passing. |
+| 2026-12-09 | 15.1 | **Send at any hour, and delivery ticks.** Email from Messages now goes at once at any time of day; late at night the sender can choose to hold it until 7:00 AM. Each sent message has a *Delivery* view: every email shows Not sent (with the reason), Sent, Delivered with the time, Delayed, Not delivered (bounced) or Marked as spam, reported by Resend through a signed webhook (`/api/email/webhook`, new setting `RESEND_WEBHOOK_SECRET`); In Traqi shows who received it and who read it, and when. Re-run `traqi-database-round-15.sql`. |
+| 2026-12-09 | 15.0 | **Messages: Email, In Traqi and WhatsApp, and an Inbox for everyone.** Each church sends email from its own address, set in Settings, then Email (e.g. *The Heirs Church <heirs@traqi.church>*), and each sender can set their own sending name. In Messages, then Announcements, the pastorate and the admin send to chosen people, typed-in email addresses, a group or the whole church, by Email (five designs, sent through Resend), In Traqi and WhatsApp (a send list), with a preview for each and saved texts. Everyone has an Inbox: the third tab of Messages for leaders, the last tab of People for members and workers. Any member can message any other member on Traqi, and on WhatsApp when the number is already visible to them. Scheduled and leader emails also come from the church's address; quiet-hour messages go at 7:00 AM. New settings `EMAIL_DOMAIN` and `EMAIL_DAILY_CAP`. Run `traqi-database-round-15.sql`. |
 | 2026-12-04 | 14.5 | **Team counts fixed.** Home's "Where you serve" showed "0 on the team" on the live site, because a worker can't read other people's records. The count now comes from the department's membership (the department and its units, leaders included), and teammates' names and faces come from the people directory. The department page's "people serving" is counted the same way. |
 | 2026-12-04 | 14.4 | **Group links.** The church's official groups at the top of People (pastorate or admin); several group links with an About for Connect groups, niches and departments; WhatsApp, Telegram or Other with logos, recognised from the link. Demo data key `traqi-demo-v12`. Re-run `traqi-database-round-14.sql`. |
 | 2026-12-04 | 14.3 | **Order: pastorate, admin, heads of department.** Heads of department now rank straight after the admin, ahead of Connect and niche leads (`dir_rank` and the app), and the full People table sorts the same way. The members' People tab drops its subtitle and shows the Membership and Follow-up heads after the admin. Re-run `traqi-database-round-14.sql`. |

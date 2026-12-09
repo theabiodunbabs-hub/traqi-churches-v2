@@ -64,10 +64,15 @@ export const DEFAULT_TEMPLATES: MessageTemplate[] = [
   { id: "t-class-1", category: "class_reminder", name: "Reminder", isDefault: true, body: "Hi {first_name}, your class at {church_name} is tomorrow. Looking forward to seeing you! — {my_name}" },
   { id: "t-thanks-1", category: "thanks", name: "Thank you", isDefault: true, body: "Thank you for coming, {first_name}! We hope you were blessed. See you again soon at {church_name}. — {my_name}" },
   { id: "t-general-1", category: "general", name: "Blank", isDefault: true, body: "Hello {first_name}, " },
+  // Round 15: messages from Messages, then Announcements (Email, In Traqi, WhatsApp)
+  { id: "t-ann-1", category: "announcement", name: "Sunday service", isDefault: true, body: "Join us this Sunday at {service_time} at {church_name}. Come expecting, and bring someone along!" },
+  { id: "t-ann-2", category: "announcement", name: "Workers' meeting", body: "All workers: our workers' meeting holds this Saturday at 10:00 AM. Please be on time." },
+  { id: "t-ann-3", category: "announcement", name: "Pastor's note", channel: "email", body: "I want to thank you for being part of {church_name}. Every Sunday you show up, you make this family stronger.\n\nI'm praying for you this week." },
+  { id: "t-ann-4", category: "announcement", name: "Quick reminder", channel: "whatsapp", body: "Hello {first_name}, a quick reminder from {church_name}: " },
 ];
 
 export const TEMPLATE_LABEL: Record<MessageTemplate["category"], string> = {
   welcome: "First-timer welcome", returning: "Returning visitor", birthday: "Birthday", anniversary: "Wedding anniversary",
   absence: "We've missed you", welfare: "Welfare update", event_invite: "Event invitation", event_reminder: "Event reminder",
-  class_reminder: "Class reminder", thanks: "Thank you", general: "General",
+  class_reminder: "Class reminder", thanks: "Thank you", general: "General", announcement: "Announcements and messages",
 };

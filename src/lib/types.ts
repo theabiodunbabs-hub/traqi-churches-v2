@@ -41,7 +41,9 @@ export type Person = {
     /** Key people (pastors, admin, Membership and Follow-up heads): show their own number to members, workers and leaders. Off unless switched on. */
     showNumber?: boolean;
     /** Found by their skills in search. On unless switched off. */
-    inSkillSearch?: boolean };
+    inSkillSearch?: boolean;
+    /** Round 15: the name their emails go out under, e.g. "Pastor Tunde Bello" (the address stays the church's). */
+    emailName?: string };
   /** What they're good at, for the skills search (round 14). */
   skills?: string[];
   /** Answers to the church's extra fields, by field id. */
@@ -442,9 +444,25 @@ export type Transfer = { id: string; date: string; category: string; amount: num
 /** A kind of offering the pastor defines. Ushers count only the ones marked for them; a project can have a target. */
 export type OfferingType = { name: string; ushers: boolean; target?: number };
 
-export type TemplateCategory = "welcome" | "returning" | "birthday" | "anniversary" | "absence" | "welfare" | "event_invite" | "event_reminder" | "class_reminder" | "thanks" | "general";
-export type MessageTemplate = { id: string; category: TemplateCategory; name: string; body: string; isDefault?: boolean; ownerId?: string };
-export type Announcement = { id: string; title: string; body: string; audience: { type: "all" | "group" | "stage" | "programme" | "event"; id?: string }; channels: ("email" | "whatsapp" | "app")[]; byId: string; at: string; scheduledFor?: string };
+export type TemplateCategory = "welcome" | "returning" | "birthday" | "anniversary" | "absence" | "welfare" | "event_invite" | "event_reminder" | "class_reminder" | "thanks" | "general" | "announcement";
+export type MessageChannel = "email" | "whatsapp" | "app";
+/** channel: the one way it's meant for (round 15); none means any. */
+export type MessageTemplate = { id: string; category: TemplateCategory; name: string; body: string; isDefault?: boolean; ownerId?: string; channel?: MessageChannel };
+/** The email designs a message can go out in (round 15). */
+export type EmailDesign = "bulletin" | "letter" | "event" | "note" | "celebration";
+/**
+ * A message from the pastorate, the admin or a head (Messages, then Announcements). Round 15: it can go to chosen people
+ * ("people", with ids) and to typed-in email addresses, by Email, In Traqi and WhatsApp, in an email design.
+ */
+export type Announcement = { id: string; title: string; body: string; audience: { type: "all" | "group" | "stage" | "programme" | "event" | "people"; id?: string; ids?: string[] };
+  channels: MessageChannel[]; byId: string; at: string; scheduledFor?: string;
+  /** Email addresses typed in by hand (people who may not be on Traqi). */
+  emails?: string[];
+  template?: EmailDesign; eventId?: string;
+  /** What happened, as the server reported it. */
+  results?: { app?: number; email?: number; held?: number; failed?: number; whatsapp?: number; scheduled?: boolean } };
+/** One message in someone's Inbox (round 15). messageId: it came from a message sent to many. */
+export type InboxItem = { id: string; personId: string; fromId?: string; fromName?: string; toName?: string; messageId?: string; title?: string; body: string; at: string; readAt?: string };
 export type Wish = { personId: string; kind: "birthday" | "anniversary"; year: number; byId: string; at: string };
 export type Invite = { token: string; personId: string; roleId?: string; byId: string; at: string; usedAt?: string };
 /** A prayer request. Only the people the lead pastor chose can read it; it's never downloaded. */

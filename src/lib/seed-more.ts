@@ -6,7 +6,7 @@ import { defaultJourney } from "./journey";
 import { DEFAULT_TEMPLATES } from "./templates";
 import type { BudgetTask, EquipmentIssue, StockTake, EquipmentLoan, Testimony, Relationship, ChildSafety, ChildCustody, ChildCheckin,
   Announcement, Attendance, Away, ChurchEvent, ChurchProfile, ClassSession, Enrolment, FollowCase, Group, Headcount, Invite, Lodgement,
-  Meeting, MessageTemplate, Person, Programme, Registration, ServiceCount, Transfer, EventChallenge, Equipment, Circle, CircleMember, CircleLink, WelfareRequest, Wish, AppFeedback, PrayerRequest, DownloadLog, Outreach, OutreachContact, Challenge, ChurchInvite, FundRequest, CounselRequest, EventNote, Rsvp } from "./types";
+  Meeting, MessageTemplate, Person, Programme, Registration, ServiceCount, Transfer, EventChallenge, Equipment, Circle, CircleMember, CircleLink, WelfareRequest, Wish, AppFeedback, PrayerRequest, DownloadLog, Outreach, OutreachContact, Challenge, ChurchInvite, FundRequest, CounselRequest, EventNote, Rsvp, InboxItem } from "./types";
 import type { InviteFaces, InviteFeed } from "./invites";
 import type { ConnectSuggestion } from "./directory";
 import { recommendConnect } from "./directory";
@@ -396,6 +396,12 @@ export function buildMore({ people, groups, P, cases, dayISO, stampISO }: Input)
     { id: "an2", title: "Workers' meeting this Saturday", body: "All workers: our monthly workers' meeting holds this Saturday at 10:00 AM in the main auditorium.", audience: { type: "stage", id: "worker" }, channels: ["email", "whatsapp", "app"], byId: P.admin.id, at: stampISO(-24 * 4) },
   ];
   const wishes: Wish[] = [];
+  // Round 15: a few messages in people's Inboxes
+  const inbox: InboxItem[] = [
+    { id: "ib1", personId: members[0].id, fromId: P.admin.id, fromName: `${P.admin.firstName} ${P.admin.lastName}`, toName: `${members[0].firstName} ${members[0].lastName}`, body: "Welcome to the family! Let me know if you'd like to join a department. We'd love to have you serve.", at: stampISO(-30) },
+    { id: "ib2", personId: P.admin.id, fromId: members[0].id, fromName: `${members[0].firstName} ${members[0].lastName}`, toName: `${P.admin.firstName} ${P.admin.lastName}`, body: "Thank you! I'd love to join the choir.", at: stampISO(-28) },
+    { id: "ib3", personId: P.lead.id, fromId: P.associate.id, fromName: `${P.associate.firstName} ${P.associate.lastName}`, toName: `${P.lead.firstName} ${P.lead.lastName}`, body: "Pastor, the youth conference team will meet on Thursday. Can you join us for the first 20 minutes?", at: stampISO(-5) },
+  ];
   const invites: Invite[] = [{ token: "demo-invite-segun", personId: P.resident.id, byId: P.admin.id, at: stampISO(-48) }];
   const away: Away[] = [{ id: "aw1", personId: members[2].id, from: dayISO(-10), to: dayISO(12), note: "Travelling to the UK for work" }];
   const prayers: PrayerRequest[] = [
@@ -582,7 +588,7 @@ export function buildMore({ people, groups, P, cases, dayISO, stampISO }: Input)
     profile,
     collections: {
       meetings, headcounts, attendance: [...attendance, ...classAttendance], away, welfare, programmes, sessions, enrolments, events, registrations,
-      counts, lodgements, transfers, templates, announcements, wishes, invites, appFeedback, prayers, downloads, outreaches, outreachContacts, challenges, churchInvites, funds, counsel,
+      counts, lodgements, transfers, templates, announcements, wishes, inbox, invites, appFeedback, prayers, downloads, outreaches, outreachContacts, challenges, churchInvites, funds, counsel,
       eventNotes, rsvps, eventChallenges, equipment, inviteFeed: undefined as InviteFeed | undefined, inviteFaces: {} as InviteFaces,
       budgetTasks: [] as BudgetTask[], issues: [] as EquipmentIssue[], stockTakes: [] as StockTake[], loans: [] as EquipmentLoan[], testimonies: [] as Testimony[],
       relationships: [] as Relationship[], childSafety: [] as ChildSafety[], childCustody: [] as ChildCustody[], childCheckins: [] as ChildCheckin[],
@@ -604,7 +610,7 @@ export const emptyCollections = () => ({
   meetings: [] as Meeting[], headcounts: [] as Headcount[], attendance: [] as Attendance[], away: [] as Away[], welfare: [] as WelfareRequest[],
   programmes: [] as Programme[], sessions: [] as ClassSession[], enrolments: [] as Enrolment[], events: [] as ChurchEvent[], registrations: [] as Registration[],
   counts: [] as ServiceCount[], lodgements: [] as Lodgement[], transfers: [] as Transfer[], templates: DEFAULT_TEMPLATES.map((t) => ({ ...t })) as MessageTemplate[],
-  announcements: [] as Announcement[], wishes: [] as Wish[], invites: [] as Invite[], appFeedback: [] as AppFeedback[],
+  announcements: [] as Announcement[], wishes: [] as Wish[], inbox: [] as InboxItem[], invites: [] as Invite[], appFeedback: [] as AppFeedback[],
   prayers: [] as PrayerRequest[], downloads: [] as DownloadLog[], outreaches: [] as Outreach[], outreachContacts: [] as OutreachContact[], challenges: [] as Challenge[], funds: [] as FundRequest[], counsel: [] as CounselRequest[], churchInvites: [] as ChurchInvite[],
   eventNotes: [] as EventNote[], rsvps: [] as Rsvp[], eventChallenges: [] as EventChallenge[], equipment: [] as Equipment[],
   budgetTasks: [] as BudgetTask[], issues: [] as EquipmentIssue[], stockTakes: [] as StockTake[], loans: [] as EquipmentLoan[], testimonies: [] as Testimony[],
