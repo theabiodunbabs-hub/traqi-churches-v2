@@ -5,7 +5,7 @@ import { messageEmail } from "@/lib/email/designs";
 
 const church = { name: "The Heirs Church", slug: "heirs", color: "#7c3aed", logo: "https://x.supabase.co/logo.png" };
 
-describe("round 15: the church's email address", () => {
+describe("round 16: the church's email address", () => {
   it("takes short lowercase addresses like heirs, and keeps back words like admin", () => {
     for (const h of ["heirs", "thescglobal", "rccg.lagos", "the-s-church", "a1"]) expect(handleOk(h), h).toBe(true);
     for (const h of ["admin", "support", "hello", "noreply", "Heirs", "-heirs", "heirs-", "h", "has space", "a@b", "x".repeat(41)]) expect(handleOk(h), h).toBe(false);
@@ -16,7 +16,7 @@ describe("round 15: the church's email address", () => {
   });
 });
 
-describe("round 15: message emails", () => {
+describe("round 16: message emails", () => {
   it("every design greets the person by name, in the church's colour, with the message", () => {
     for (const d of EMAIL_DESIGNS) {
       const m = messageEmail(church, "https://traqi.church", { title: "Hi {first_name}", body: "Dear {first_name}, welcome to {church_name}.", design: d.key, signedBy: "Pastor Tunde" }, "Ada");
@@ -77,7 +77,7 @@ describe("round 15: message emails", () => {
   });
 });
 
-describe("round 15: Resend's delivery reports", () => {
+describe("round 16: Resend's delivery reports", () => {
   it("are accepted only with a valid, recent signature", async () => {
     const { createHmac } = await import("node:crypto");
     const { webhookAllowed } = await import("@/lib/email/server");

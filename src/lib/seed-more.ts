@@ -4,6 +4,7 @@
  */
 import { defaultJourney } from "./journey";
 import { DEFAULT_TEMPLATES } from "./templates";
+import type { AltarCall, AltarResponse, Pledge, CardPhoto, CardRequest, CelebrationCard, CardPrefs } from "./types";
 import type { BudgetTask, EquipmentIssue, StockTake, EquipmentLoan, Testimony, Relationship, ChildSafety, ChildCustody, ChildCheckin,
   Announcement, Attendance, Away, ChurchEvent, ChurchProfile, ClassSession, Enrolment, FollowCase, Group, Headcount, Invite, Lodgement,
   Meeting, MessageTemplate, Person, Programme, Registration, ServiceCount, Transfer, EventChallenge, Equipment, Circle, CircleMember, CircleLink, WelfareRequest, Wish, AppFeedback, PrayerRequest, DownloadLog, Outreach, OutreachContact, Challenge, ChurchInvite, FundRequest, CounselRequest, EventNote, Rsvp, InboxItem } from "./types";
@@ -396,7 +397,7 @@ export function buildMore({ people, groups, P, cases, dayISO, stampISO }: Input)
     { id: "an2", title: "Workers' meeting this Saturday", body: "All workers: our monthly workers' meeting holds this Saturday at 10:00 AM in the main auditorium.", audience: { type: "stage", id: "worker" }, channels: ["email", "whatsapp", "app"], byId: P.admin.id, at: stampISO(-24 * 4) },
   ];
   const wishes: Wish[] = [];
-  // Round 15: a few messages in people's Inboxes
+  // Round 16: a few messages in people's Inboxes
   const inbox: InboxItem[] = [
     { id: "ib1", personId: members[0].id, fromId: P.admin.id, fromName: `${P.admin.firstName} ${P.admin.lastName}`, toName: `${members[0].firstName} ${members[0].lastName}`, body: "Welcome to the family! Let me know if you'd like to join a department. We'd love to have you serve.", at: stampISO(-30) },
     { id: "ib2", personId: P.admin.id, fromId: members[0].id, fromName: `${members[0].firstName} ${members[0].lastName}`, toName: `${P.admin.firstName} ${P.admin.lastName}`, body: "Thank you! I'd love to join the choir.", at: stampISO(-28) },
@@ -593,6 +594,8 @@ export function buildMore({ people, groups, P, cases, dayISO, stampISO }: Input)
       budgetTasks: [] as BudgetTask[], issues: [] as EquipmentIssue[], stockTakes: [] as StockTake[], loans: [] as EquipmentLoan[], testimonies: [] as Testimony[],
       relationships: [] as Relationship[], childSafety: [] as ChildSafety[], childCustody: [] as ChildCustody[], childCheckins: [] as ChildCheckin[],
       circles, circleMembers, circleLinks, connectSuggestions: undefined as ConnectSuggestion[] | undefined,
+      altarCalls: [] as AltarCall[], altarResponses: [] as AltarResponse[], pledges: [] as Pledge[],
+      cardPhotos: [] as CardPhoto[], cardRequests: [] as CardRequest[], cards: [] as CelebrationCard[], cardPrefs: [] as CardPrefs[],
     },
   };
 }
@@ -620,6 +623,8 @@ export const emptyCollections = () => ({
   /** Whose picture is on which event's invite (live: only mine, kept by the database, never saved from here). */
   inviteFaces: {} as InviteFaces,
   circles: [] as Circle[], circleMembers: [] as CircleMember[], circleLinks: [] as CircleLink[],
+  altarCalls: [] as AltarCall[], altarResponses: [] as AltarResponse[], pledges: [] as Pledge[],
+  cardPhotos: [] as CardPhoto[], cardRequests: [] as CardRequest[], cards: [] as CelebrationCard[], cardPrefs: [] as CardPrefs[],
   /** Live: people the admin or a Connect lead should invite to a group (read from the database, never saved). */
   connectSuggestions: undefined as ConnectSuggestion[] | undefined,
 });

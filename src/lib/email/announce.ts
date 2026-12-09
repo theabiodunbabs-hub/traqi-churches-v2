@@ -1,5 +1,5 @@
 /**
- * Server-only (round 15): who a message from Messages reaches, and delivering it by Email (from the church's own
+ * Server-only (round 16): who a message from Messages reaches, and delivering it by Email (from the church's own
  * address) and In Traqi (each person's Inbox). WhatsApp is sent by the sender's own phone, so only the list is returned.
  */
 import { appUrl, EMAIL_RE, sendBatch, senderFor, type DB } from "./server";
@@ -70,7 +70,7 @@ export async function deliverInbox(db: DB, churchId: string, m: OutgoingMessage,
   let n = 0;
   for (let i = 0; i < rows.length; i += 500) {
     const { error } = await db.from("inbox").upsert(rows.slice(i, i + 500), { onConflict: "church_id,id", ignoreDuplicates: true });
-    if (error) throw new Error(error.message.includes("inbox") || error.code === "42P01" ? "The Inbox isn't set up yet. Run traqi-database-round-15.sql in Supabase." : error.message);
+    if (error) throw new Error(error.message.includes("inbox") || error.code === "42P01" ? "The Inbox isn't set up yet. Run traqi-database-round-16.sql in Supabase." : error.message);
     n += Math.min(500, rows.length - i);
   }
   return n;

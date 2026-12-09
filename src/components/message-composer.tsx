@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Messages › Announcements (round 15): one message, to one person, several, a group or the whole church, and to email
+ * Messages › Announcements (round 16): one message, to one person, several, a group or the whole church, and to email
  * addresses typed in by hand. Sent by Email (from the church's own address, in a design), In Traqi (each person's Inbox)
  * and WhatsApp (a send list for the sender's phone). Each ticked way has its own preview.
  * The pastorate, the admin and messages.bulk send to anyone; a head only to their own department.
@@ -402,7 +402,7 @@ function DeliverySheet({ m, onClose }: { m: Announcement; onClose: () => void })
   const load = () => {
     if (mode !== "live" || !supabase) return;
     setErr(null);
-    supabase.rpc("message_delivery", { c: state.church.id, m: m.id }).then(({ data, error }) => (error ? setErr(error.message.includes("message_delivery") ? "Run traqi-database-round-15.sql in Supabase to see delivery." : error.message) : setD(data as Delivery)));
+    supabase.rpc("message_delivery", { c: state.church.id, m: m.id }).then(({ data, error }) => (error ? setErr(error.message.includes("message_delivery") ? "Run traqi-database-round-16.sql in Supabase to see delivery." : error.message) : setD(data as Delivery)));
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, [m.id, mode]);

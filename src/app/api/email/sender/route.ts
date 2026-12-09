@@ -3,7 +3,7 @@ import { admin, cleanName, EMAIL_RE, emailDomain, handleOk, senderFor, signedIn 
 
 export const dynamic = "force-dynamic";
 
-/** The church's email address (round 15): anyone in the church can see it; the lead pastor and the admin change it. */
+/** The church's email address (round 16): anyone in the church can see it; the lead pastor and the admin change it. */
 export async function GET(req: Request) {
   const churchId = new URL(req.url).searchParams.get("churchId") ?? "";
   let db;
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
   if (r && !EMAIL_RE.test(r)) return NextResponse.json({ error: "That reply email doesn't look right" }, { status: 400 });
   const { error } = await db.from("churches").update({ email_handle: h, email_name: n, email_reply_to: r || null }).eq("id", churchId!);
   if (error?.code === "23505") return NextResponse.json({ error: `${h}@${emailDomain()} is taken by another church. Try another.` }, { status: 409 });
-  if (error?.code === "42703") return NextResponse.json({ error: "Run traqi-database-round-15.sql in Supabase first" }, { status: 500 });
+  if (error?.code === "42703") return NextResponse.json({ error: "Run traqi-database-round-16.sql in Supabase first" }, { status: 500 });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   await db.from("activity_log").insert({ church_id: churchId, actor_id: who.me.id, action: `changed the church's email address to ${h}@${emailDomain()}` });
   return NextResponse.json({ ok: true, from: (await senderFor(db, churchId!)).from });

@@ -136,7 +136,7 @@ export function lagosNow(d = new Date()) {
 export const quietHours = (hour: number) => hour >= 22 || hour < 6;
 export const FREE_DAILY_CAP = 100;
 
-// ---------------- Round 15: messages from Messages, in the design the sender picks ----------------
+// ---------------- Round 16: messages from Messages, in the design the sender picks ----------------
 export type { EmailDesign };
 export const EMAIL_DESIGNS: { key: EmailDesign; name: string; about: string }[] = [
   { key: "bulletin", name: "Bulletin", about: "Headings and lists, for news and notices" },

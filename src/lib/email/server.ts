@@ -3,7 +3,7 @@
  * - Nothing is sent unless EMAIL_SENDING=on (and RESEND_API_KEY is set). Until then every email is logged as "skipped".
  * - No emails in quiet hours (10:00 PM to 6:00 AM WAT), except tests.
  * - Stops before the daily limit (EMAIL_DAILY_CAP, or Resend's free 100 a day).
- * - Round 15: each church sends from its own address, "Name" <handle@traqi.church>, with replies going to the church.
+ * - Round 16: each church sends from its own address, "Name" <handle@traqi.church>, with replies going to the church.
  * Keys live only in Vercel's environment settings, never in the code.
  */
 import { createClient } from "@supabase/supabase-js";
@@ -22,7 +22,7 @@ export const handleOk = (h: string) => /^[a-z0-9][a-z0-9.-]{0,38}[a-z0-9]$/.test
 /** A display name that can't break the From line. */
 export const cleanName = (s: string) => s.replace(/[<>"\\]/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
 export const EMAIL_RE = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/;
-/** Statuses of an email Resend accepted (each counts toward the daily limit). Resend reports the later ones (round 15). */
+/** Statuses of an email Resend accepted (each counts toward the daily limit). Resend reports the later ones (round 16). */
 export const ACCEPTED = ["sent", "delivered", "delayed", "bounced", "complained"];
 
 export function admin() {
@@ -127,7 +127,7 @@ export async function sendBatch(db: DB, churchId: string, kind: EmailKind, items
 }
 
 /**
- * Round 15: Resend's delivery reports arrive signed (Svix). True when the signature matches RESEND_WEBHOOK_SECRET
+ * Round 16: Resend's delivery reports arrive signed (Svix). True when the signature matches RESEND_WEBHOOK_SECRET
  * and the report is less than 5 minutes old.
  */
 export async function webhookAllowed(headers: Headers, body: string) {

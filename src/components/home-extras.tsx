@@ -7,6 +7,9 @@ import { useStore } from "@/lib/store";
 import { Badge, Button, cx } from "./ui";
 import { MyFamily, ComingOfAge } from "./family";
 import { TestimonyForm } from "./testimony";
+import { CallTodayCard } from "./altar";
+import { MyCelebrationCard } from "./celebrations";
+import { paidOf, pledgeStatus } from "@/lib/altar";
 import { briefFor } from "@/lib/brief";
 import { DRIFT, driftList, familyDrift } from "@/lib/drift";
 import { fullName, money, telLink, waLink } from "@/lib/format";
@@ -23,6 +26,8 @@ export function HomeExtras() {
   const after = promptAfterProgramme(state, me.id);
   return (
     <div className="space-y-4">
+      <MyCelebrationCard />
+      <CallTodayCard />
       {access.isPastoral && <BriefCard />}
       {access.isLead && <MoneyCard />}
       {!access.isPastoral && access.leads.size > 0 && <DriftCard />}
@@ -34,6 +39,7 @@ export function HomeExtras() {
         <button type="button" onClick={() => setSharing(true)} className="card card-hover flex w-full items-center gap-3 p-4 text-left"><span className="flex size-11 items-center justify-center rounded-2xl bg-good-soft text-good"><Sparkle size={20} /></span><span className="flex-1"><b className="block">Share a testimony</b><span className="text-[13px] text-muted">What has God done? Write it or record it.</span></span></button>
       )}
       <MyFamily />
+      <MyPledges />
       {sharing && <TestimonyForm onClose={() => setSharing(false)} />}
     </div>
   );
@@ -64,6 +70,7 @@ function BriefCard() {
       {b.call.length > 0 && <><p className="text-[12.5px] font-semibold uppercase tracking-wide text-muted">People to call</p><ul className="divide-y divide-line">{b.call.map((d) => <CallRow key={d.person.id} id={d.person.id} reasons={d.reasons} level={d.level} />)}</ul></>}
       <ul className="mt-3 space-y-1.5 text-[14px]">
         <li><b>Last Sunday:</b> {b.sunday}</li>
+        {b.altar && <li><b>Altar calls:</b> {b.altar.count} responded{b.altar.believers ? ` (${b.altar.believers} new believers)` : ""}, {b.altar.reached} reached. <Link href="/altar?tab=responses" className="text-brand">Open</Link></li>}
         {b.testimonies.count > 0 && <li><b>Testimonies:</b> {b.testimonies.count} new{b.testimonies.highlight ? `. “${b.testimonies.highlight}”` : ""} <Link href="/testimonies" className="text-brand">Read</Link></li>}
         {b.department && <li><b>Check on:</b> <Link href={`/departments/${b.department.id}`} className="text-brand">{b.department.name}</Link> ({b.department.why})</li>}
         {b.waiting.count > 0 && <li><b>Waiting on you:</b> {b.waiting.count} ({b.waiting.kinds.join(", ")})</li>}
@@ -120,5 +127,22 @@ export function DriftPage() {
       )}
       <p className="mt-3 text-[12.5px] text-muted">Children, people marked away, and people whose attendance isn&apos;t recorded are never flagged. Someone who says they travelled drops off once they&apos;re marked away. <Button variant="ghost" className="px-0 text-[12.5px]" onClick={() => history.back()}>Back</Button></p>
     </div>
+  );
+}
+
+/** Round 15: my pledges, and how far along they are. */
+function MyPledges() {
+  const { state, me } = useStore();
+  if (!me) return null;
+  const list = state.pledges.filter((p) => p.personId === me.id && ["open", "part"].includes(pledgeStatus(p)));
+  if (!list.length) return null;
+  return (
+    <section className="card p-5">
+      <h2 className="mb-2 font-display text-[18px] font-semibold">My pledges</h2>
+      <ul className="space-y-3">{list.map((p) => (
+        <li key={p.id} className="text-[14px]"><div className="flex justify-between gap-3"><span>{p.purpose}</span><b>{p.kind === "money" ? `${money(paidOf(p))} of ${money(p.amount ?? 0)}` : p.description}</b></div>
+          {p.kind === "money" && p.amount ? <div className="mt-1.5 h-2 rounded-full bg-page"><div className="h-full rounded-full bg-good" style={{ width: `${Math.min(100, (paidOf(p) / p.amount) * 100)}%` }} /></div> : null}
+          {p.due && <p className="mt-1 text-[12.5px] text-muted">By {new Date(`${p.due}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}. Speak to Finance to pay towards it.</p>}</li>))}</ul>
+    </section>
   );
 }

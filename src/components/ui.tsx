@@ -261,6 +261,16 @@ export function Toggle({ on, onChange, label, disabled }: { on: boolean; onChang
   );
 }
 
+/** A switch with its words beside it; the whole row is tappable. */
+export function ToggleRow({ on, onChange, label, hint, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; hint?: string; disabled?: boolean }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <button type="button" className="min-w-0 flex-1 text-left text-[14px]" disabled={disabled} onClick={() => onChange(!on)}>{label}{hint && <span className="block text-[12.5px] text-muted">{hint}</span>}</button>
+      <Toggle on={on} onChange={onChange} label={label} disabled={disabled} />
+    </div>
+  );
+}
+
 export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "brand" | "good" | "glow" | "alert" | "dark" }) {
   const t = {
     neutral: "bg-page text-ink-soft ring-1 ring-line", brand: "bg-brand-soft text-brand", good: "bg-good-soft text-good",

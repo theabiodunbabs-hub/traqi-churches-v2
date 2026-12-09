@@ -1,5 +1,5 @@
 /**
- * Round 15: the five email designs for messages from Messages: Bulletin, Pastor's letter, Simple note, Event invite and
+ * Round 16: the five email designs for messages from Messages: Bulletin, Pastor's letter, Simple note, Event invite and
  * Celebration. Every one carries the church (logo, name, colour, contacts, socials) in a compact header and a rich
  * footer, and turns plain typed text into a styled email: the greeting in bold, "Heading:" lines, lists, "Label: value"
  * lines, quotes and scripture, *bold*, links, and a sign-off. Built with tables and inline styles, so it looks right in

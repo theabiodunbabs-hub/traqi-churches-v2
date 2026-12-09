@@ -87,7 +87,7 @@ export default function Profile() {
             </div>
             <div className="flex gap-2">
               {p.id !== me.id && !p.isChild && !p.inactive && (
-                // Round 15: the pastorate and the admin write a message (email, Inbox, WhatsApp); everyone else opens their Inbox
+                // Round 16: the pastorate and the admin write a message (email, Inbox, WhatsApp); everyone else opens their Inbox
                 <Link href={access.isPastoral || access.isAdmin || access.can("messages.bulk") ? `/messages?to=${p.id}` : access.isMemberOnly ? `/people?tab=inbox&to=${p.id}` : `/messages?tab=inbox&to=${p.id}`}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-surface px-3.5 py-2 text-sm font-medium ring-1 ring-line hover:ring-ink/20"><Send size={15} /> Message</Link>
               )}

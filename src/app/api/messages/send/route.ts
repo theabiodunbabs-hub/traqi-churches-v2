@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * Messages › Announcements › Send (round 15). One message, by any of: In Traqi (each person's Inbox), Email (from the
+ * Messages › Announcements › Send (round 16). One message, by any of: In Traqi (each person's Inbox), Email (from the
  * church's own address) and WhatsApp (the list comes back; the sender's phone sends it).
  * The pastorate, the admin and messages.bulk send to anyone, including typed-in email addresses; a head only to their
  * own department. Email goes at once, at any hour, unless the sender chose to hold it until 7:00 AM (hold).

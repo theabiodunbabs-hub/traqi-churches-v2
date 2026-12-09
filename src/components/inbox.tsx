@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The Inbox (round 15). Everyone has one: the pastorate, the admin and heads find it in Messages; members and workers
+ * The Inbox (round 16). Everyone has one: the pastorate, the admin and heads find it in Messages; members and workers
  * as the last tab of People. Messages sent to many arrive here too. Any member can message any other member in Traqi;
  * WhatsApp is offered only when the round 14 rules already show that person's number to this viewer.
  */

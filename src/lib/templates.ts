@@ -64,7 +64,7 @@ export const DEFAULT_TEMPLATES: MessageTemplate[] = [
   { id: "t-class-1", category: "class_reminder", name: "Reminder", isDefault: true, body: "Hi {first_name}, your class at {church_name} is tomorrow. Looking forward to seeing you! — {my_name}" },
   { id: "t-thanks-1", category: "thanks", name: "Thank you", isDefault: true, body: "Thank you for coming, {first_name}! We hope you were blessed. See you again soon at {church_name}. — {my_name}" },
   { id: "t-general-1", category: "general", name: "Blank", isDefault: true, body: "Hello {first_name}, " },
-  // Round 15: messages from Messages, then Announcements (Email, In Traqi, WhatsApp)
+  // Round 16: messages from Messages, then Announcements (Email, In Traqi, WhatsApp)
   { id: "t-ann-1", category: "announcement", name: "Sunday service", isDefault: true, body: "Join us this Sunday at {service_time} at {church_name}. Come expecting, and bring someone along!" },
   { id: "t-ann-2", category: "announcement", name: "Workers' meeting", body: "All workers: our workers' meeting holds this Saturday at 10:00 AM. Please be on time." },
   { id: "t-ann-3", category: "announcement", name: "Pastor's note", channel: "email", body: "I want to thank you for being part of {church_name}. Every Sunday you show up, you make this family stronger.\n\nI'm praying for you this week." },

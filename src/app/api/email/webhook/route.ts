@@ -4,7 +4,7 @@ import { admin, webhookAllowed } from "@/lib/email/server";
 export const dynamic = "force-dynamic";
 
 /**
- * Round 15: Resend tells Traqi what happened to each email after it was sent: delivered, delayed, bounced,
+ * Round 16: Resend tells Traqi what happened to each email after it was sent: delivered, delayed, bounced,
  * marked as spam, or failed. Set this address up in Resend (Webhooks) with RESEND_WEBHOOK_SECRET in Vercel.
  * A later report never undoes a final one (a "delayed" that arrives after "delivered" is ignored).
  */

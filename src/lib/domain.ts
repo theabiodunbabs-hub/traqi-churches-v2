@@ -10,6 +10,7 @@ import { addDays, at, lastSunday } from "./seed-more";
 import { daysToBirthday, fullName, hoursSince, todayLagos } from "./format";
 import { actionsFor } from "./funds";
 import { round13Notes } from "./r13";
+import { round15Notes } from "./r15";
 import { isHeadOf } from "./heads";
 import { kindOf } from "./journey";
 import { demoFeed } from "./invites";
@@ -251,7 +252,7 @@ export type Note = { key: string; title: string; body: string; href: string; ton
 
 /** Everything waiting on this person, worked out from the church's data. */
 export function notificationsFor(state: SeedState, a: Access, me: Person): Note[] {
-  const out: Note[] = [...round13Notes(state, a, me)];
+  const out: Note[] = [...round13Notes(state, a, me), ...round15Notes(state, a, me)];
   const sun = lastSunday();
   if (a.can("followup.assign")) {
     // The follow-up head is told at once; pastors only once nobody has been assigned for 24 hours

@@ -17,7 +17,7 @@ const KINDS = [
 type K = (typeof KINDS)[number]["k"];
 
 /**
- * Email: the church's own address (round 15), each sender's own name, what goes out and when, a preview of each, and a test.
+ * Email: the church's own address (round 16), each sender's own name, what goes out and when, a preview of each, and a test.
  * Sending stays off until it's switched on in Vercel.
  */
 export default function EmailSettings() {
@@ -91,7 +91,7 @@ const RESERVED = ["admin", "support", "help", "hello", "info", "noreply", "no-re
 const handleOk = (h: string) => /^[a-z0-9][a-z0-9.-]{0,38}[a-z0-9]$/.test(h) && !RESERVED.includes(h);
 
 /**
- * Round 15: the name and address the church's emails come from, e.g. The Heirs Church <heirs@traqi.church>.
+ * Round 16: the name and address the church's emails come from, e.g. The Heirs Church <heirs@traqi.church>.
  * Neither has to match the church's registered name. The lead pastor and the admin change it; everyone else sees it.
  */
 function SenderPanel({ churchId, slug, churchName, live, canEdit }: { churchId?: string; slug: string; churchName: string; live: boolean; canEdit: boolean }) {
@@ -138,7 +138,7 @@ function SenderPanel({ churchId, slug, churchName, live, canEdit }: { churchId?:
   );
 }
 
-/** Round 15: each sender's own name in front of the church's address, e.g. Pastor Tunde Bello <heirs@traqi.church>. */
+/** Round 16: each sender's own name in front of the church's address, e.g. Pastor Tunde Bello <heirs@traqi.church>. */
 function MyNamePanel() {
   const { me, updatePerson, state } = useStore();
   const [name, setName] = useState(me?.prefs?.emailName ?? "");

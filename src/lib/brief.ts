@@ -15,6 +15,8 @@ const DAY = 864e5;
 export type Brief = {
   call: Drift[]; sunday: string; testimonies: { count: number; highlight?: string }; department?: { id: string; name: string; why: string };
   waiting: { count: number; kinds: string[] }; coming: string[];
+  /** Round 15: this week's altar call responses and how many were reached. */
+  altar?: { count: number; reached: number; believers: number };
 };
 
 export function briefFor(s: SeedState, a: Access, me: Person, now = Date.now()): Brief {
@@ -39,7 +41,9 @@ export function briefFor(s: SeedState, a: Access, me: Person, now = Date.now()):
     ...leaders.filter((p) => { const d = daysToBirthday(p.anniversary); return d !== null && d < 7; }).map((p) => `${fullName(p)}'s anniversary`),
     ...s.events.filter((e) => e.status === "published" && Date.parse(e.start) > now && Date.parse(e.start) < now + 7 * DAY).map((e) => e.title),
   ].slice(0, 6);
-  return { call: drift.filter((d) => d.level !== "watch").slice(0, 3).concat(drift.filter((d) => d.level === "watch")).slice(0, 3), sunday,
+  const ar = s.altarResponses.filter((r) => Date.parse(r.at) > weekAgo && r.family !== "giving");
+  const altar = ar.length ? { count: ar.length, reached: ar.filter((r) => r.outcomes.some((o) => ["reached", "met", "prayed"].includes(o.outcome))).length, believers: ar.filter((r) => r.choices.includes("salvation")).length } : undefined;
+  return { altar, call: drift.filter((d) => d.level !== "watch").slice(0, 3).concat(drift.filter((d) => d.level === "watch")).slice(0, 3), sunday,
     testimonies: { count: ts.length, highlight: ts.find((t) => t.share !== "private")?.summary }, department: dept, waiting: { count: notes.length, kinds }, coming };
 }
 /** Pastors get the brief; heads get their own drifting list. */

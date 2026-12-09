@@ -21,7 +21,7 @@ export async function GET(req: Request) {
     ]);
     if (!s) continue;
     const summary = s as EmailSummary;
-    // Round 15: every email comes from the church's own address
+    // Round 16: every email comes from the church's own address
     const sender = await senderFor(db, c.id);
     for (const r of (who ?? []) as { email: string; firstName: string; personId: string; kinds: string[] }[]) {
       if (r.kinds.includes("daily")) count(await send(db, c.id, "daily", r.email, dailyEmail(summary, base, r.firstName), sender));
@@ -35,7 +35,7 @@ export async function GET(req: Request) {
     for (const x of (rem ?? []) as { event: Parameters<typeof eventReminderEmail>[2]; to: string; name: string; ticket: string }[]) {
       count(await send(db, c.id, "event_reminder", x.to, eventReminderEmail(summary.church, base, x.event, x.name, x.ticket), sender));
     }
-    // Round 15: messages the sender chose to hold until morning go out now, once
+    // Round 16: messages the sender chose to hold until morning go out now, once
     const since = new Date(Date.now() - 2 * 864e5).toISOString();
     const { data: due } = await db.from("announcements").select("id, by_id, data").eq("church_id", c.id).gte("data->>scheduledFor", since).lte("data->>scheduledFor", new Date().toISOString());
     for (const row of due ?? []) {

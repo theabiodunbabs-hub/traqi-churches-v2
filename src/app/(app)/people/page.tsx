@@ -31,7 +31,7 @@ import { telLink, waLink } from "@/lib/format";
 type Tab = "people" | "connect" | "dept" | "niche" | "inbox";
 
 /**
- * People (round 14): one page, four tabs (round 15: members and workers have a fifth, their Inbox). Everyone opens on the tab most useful to them: a pastor on People,
+ * People (round 14): one page, four tabs (round 16: members and workers have a fifth, their Inbox). Everyone opens on the tab most useful to them: a pastor on People,
  * a worker on their department, a member on Connect. Highest roles are listed first.
  */
 export default function PeoplePage() {
@@ -62,7 +62,7 @@ export default function PeoplePage() {
     { key: "connect" as Tab, label: `Your ${connectName(state.church.profile)}` },
     { key: "dept" as Tab, label: `Your ${w.department}` },
     { key: "niche" as Tab, label: "Your Niche" },
-    // Round 15: members and workers read and send messages here
+    // Round 16: members and workers read and send messages here
     ...(access.isMemberOnly ? [{ key: "inbox" as Tab, label: "Inbox", count: unreadCount(state.inbox, me.id) || undefined }] : []),
   ];
   const brief: Record<Tab, string | null> = {
