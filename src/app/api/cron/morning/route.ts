@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ACCEPTED, admin, appUrl, cronAllowed, send, senderFor } from "@/lib/email/server";
 import { emailMessage, type OutgoingMessage } from "@/lib/email/announce";
+import { messageEmail, type MessageChurch, type MessageEvent } from "@/lib/email/designs";
 import { clearEventMedia } from "@/lib/cron/media";
 import { briefEmail, dailyEmail, eventReminderEmail, lagosNow, mondayEmail, type BriefData, type EmailSummary } from "@/lib/email/templates";
 
@@ -34,6 +35,24 @@ export async function GET(req: Request) {
     }
     for (const x of (rem ?? []) as { event: Parameters<typeof eventReminderEmail>[2]; to: string; name: string; ticket: string }[]) {
       count(await send(db, c.id, "event_reminder", x.to, eventReminderEmail(summary.church, base, x.event, x.name, x.ticket), sender));
+    }
+    // Round 17: people met at an outreach who said Maybe get one reminder, 3 days before the event
+    const { data: maybes } = await db.rpc("outreach_maybe_due", { c: c.id });
+    if (Array.isArray(maybes) && maybes.length) {
+      const { data: ch } = await db.from("churches").select("name, slug, profile").eq("id", c.id).single();
+      const pr = (ch?.profile ?? {}) as Omit<MessageChurch, "name" | "slug">;
+      const mc: MessageChurch = { ...pr, name: ch?.name as string, slug: ch?.slug as string };
+      for (const m of maybes as { to: string; firstName?: string; event: MessageEvent }[]) {
+        count(await send(db, c.id, "outreach", m.to, messageEmail(mc, base, { title: `${m.event.title} is in 3 days`, design: "event", event: m.event,
+          body: `Hello {first_name},
+
+We met at our outreach, and ${m.event.title} is just 3 days away. We'd love to see you!
+
+Register free with the button above.
+
+With love,
+${mc.name}` }, m.firstName || "there"), sender));
+      }
     }
     // Round 16: messages the sender chose to hold until morning go out now, once
     const since = new Date(Date.now() - 2 * 864e5).toISOString();

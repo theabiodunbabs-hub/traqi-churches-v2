@@ -1,6 +1,7 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { outreachPath } from "@/lib/outreach";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Megaphone } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -14,6 +15,9 @@ function Met() {
   const { state } = useStore();
   const o = state.outreaches.find((x) => x.id === q.get("o"));
   const [open, setOpen] = useState(true);
+  // Round 17: an outreach with its own link goes there (the code included)
+  const ev = o?.eventId ? state.events.find((e) => e.id === o.eventId) : undefined;
+  useEffect(() => { if (o?.code) router.replace(`${outreachPath(state.church.slug, o, ev)}?c=${o.code}`); }, [o, ev, router, state.church.slug]);
   return (
     <div className="mx-auto max-w-md py-6 text-center">
       <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-brand-soft text-brand"><Megaphone size={26} /></span>

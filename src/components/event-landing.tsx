@@ -37,7 +37,8 @@ export type RegInput = Attendee & { type: RegType; days: string[]; guests: numbe
   /** Ticket category chosen, and the private link's token if it came from one. */ category?: string; categoryToken?: string;
   /** Registering at the venue (with its check-in code). */ venueCode?: string;
   /** The invite name in the link they came with. */ inviteCode?: string;
-  /** Who they typed as their inviter. Matched after they submit, never while typing. */ invitedBy?: string };
+  /** Who they typed as their inviter. Matched after they submit, never while typing. */ invitedBy?: string;
+  /** Round 17: the outreach whose flyer QR they came from. */ outreach?: string };
 /** Whose invite link the person came with. */
 export type Inviter = { code: string } & InviteFace;
 export type RegTicket = { name: string; ticket: string; status: "confirmed" | "waitlist" | "pending" | "already"; category?: string };

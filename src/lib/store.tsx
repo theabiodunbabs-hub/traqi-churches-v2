@@ -23,7 +23,7 @@ import type { AssistantPerm, Branch, CareNote, Church, ChurchProfile, Contact, E
  * Demo data layer. Every action here maps to a Supabase call once the
  * database is connected; the shapes match supabase/migrations.
  */
-const DATA_KEY = "traqi-demo-v13";
+const DATA_KEY = "traqi-demo-v14";
 const USER_KEY = "traqi-demo-user";
 
 export type NewPerson = Pick<Person, "firstName" | "lastName" | "gender" | "phone"> & Partial<Person>;

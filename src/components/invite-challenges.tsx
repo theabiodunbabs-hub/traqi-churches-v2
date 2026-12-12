@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Gift, Pencil, Plus, Trash2, Trophy, Users } from "lucide-react";
+import { ChevronDown, ChevronRight, Gift, Globe, Megaphone, Pencil, Plus, Trash2, Trophy, Users } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { eventLeaderboard, myChallenges } from "@/lib/live";
 import { byDepartment, challengeRegs, challengeSheets, challengeState, conversion, demoCards, leaderboard, runsChallenges, seesDirectNames, type Board, type BoardRow, type ChallengeCard } from "@/lib/invite-challenge";
@@ -89,22 +89,26 @@ export function InviteChallenges({ e }: { e: ChurchEvent }) {
 }
 
 function Boards({ e, c, b, names, excel }: { e: ChurchEvent; c: EventChallenge; b: Board; names: boolean; excel: boolean }) {
-  const inn = b.rows.filter((r) => r.inRank).sort((x, y) => x.inRank! - y.inRank! || x.rank - y.rank);
+  const ranked = b.rows.filter((r) => r.rank);
+  const lines = b.rows.filter((r) => !r.rank);
+  const inn = ranked.filter((r) => r.inRank).sort((x, y) => x.inRank! - y.inRank! || x.rank! - y.rank!);
   const depts = byDepartment(b.rows);
   const top = Math.max(1, ...b.trend.map((t) => t.n));
   const topDept = Math.max(1, ...depts.map((d) => d.registered));
-  const invited = b.rows.filter((r) => !r.direct).reduce((n, r) => n + r.registered, 0);
-  const came = b.rows.filter((r) => !r.direct).reduce((n, r) => n + r.checkedIn, 0);
+  const invited = ranked.reduce((n, r) => n + r.registered, 0);
+  const came = ranked.reduce((n, r) => n + r.checkedIn, 0);
   const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
   return (
     <>
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel title={<span className="flex items-center gap-2"><Trophy size={17} className="text-brand" /> Most registered</span>} action={<span className="flex items-center gap-1.5 text-[12.5px] font-medium text-good"><span className="size-2 animate-pulse rounded-full bg-good" /> Live</span>}>
-          <BoardList rows={b.rows} value={(r) => r.registered} rank={(r) => r.rank} empty="Nobody yet. Be the first: share your invite link." />
+          <BoardList rows={ranked} value={(r) => r.registered} rank={(r) => r.rank!} empty="Nobody yet. Be the first: share your invite link." />
+          {lines.length > 0 && <Unranked rows={lines} value={(r) => r.registered} />}
         </Panel>
         <Panel title={<span className="flex items-center gap-2"><Users size={17} className="text-good" /> Most checked in</span>}>
           {!b.started ? <p className="py-10 text-center text-[15px] text-ink-soft">This board starts when the event begins.</p>
-            : <BoardList rows={inn} value={(r) => r.checkedIn} rank={(r) => r.inRank!} empty="Nobody has been checked in yet." />}
+            : <><BoardList rows={inn} value={(r) => r.checkedIn} rank={(r) => r.inRank!} empty="Nobody has been checked in yet." />
+              {lines.some((r) => r.checkedIn) && <Unranked rows={lines.filter((r) => r.checkedIn)} value={(r) => r.checkedIn} />}</>}
         </Panel>
       </div>
 
@@ -161,17 +165,33 @@ function BoardList({ rows, value, rank, empty }: { rows: BoardRow[]; value: (r: 
   );
 }
 
+/** Outreach lines and Direct invite: shown with their counts, not ranked with people (round 17). */
+function Unranked({ rows, value }: { rows: BoardRow[]; value: (r: BoardRow) => number }) {
+  return (
+    <div className="mt-3 border-t border-line pt-3">
+      <p className="mb-1.5 px-1 text-[12.5px] font-medium text-muted">Not ranked</p>
+      <ul className="space-y-1">{rows.map((r) => (
+        <li key={r.name} className="flex items-center gap-3 rounded-2xl bg-page px-2.5 py-2">
+          <span className={cx("flex size-9 shrink-0 items-center justify-center rounded-full", r.outreach ? "bg-brand-soft text-brand" : "bg-surface text-ink-soft ring-1 ring-line")}>{r.outreach ? <Megaphone size={16} /> : <Globe size={16} />}</span>
+          <span className="min-w-0 flex-1"><b className="block truncate text-[15px] font-medium">{r.name}</b><span className="block truncate text-[12.5px] text-muted">{r.outreach ? "Outreach" : "Registered themselves"}</span></span>
+          <b className="num text-[19px]">{value(r)}</b>
+        </li>
+      ))}</ul>
+    </div>
+  );
+}
+
 /** How the direct registrations came. Everyone sees the totals; the committee and editors open the names and can correct one. */
 function DirectAnalysis({ e, c, b, names }: { e: ChurchEvent; c: EventChallenge; b: Board; names: boolean }) {
   const { state } = useStore();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<DirectKind | null>(null);
   const [fixing, setFixing] = useState<Registration | null>(null);
-  const regs = useMemo(() => (names ? challengeRegs(state.registrations, c).filter((r) => directKind(r)) : []), [names, state.registrations, c]);
+  const regs = useMemo(() => (names ? challengeRegs(state.registrations, c).filter((r) => !r.outreachId && directKind(r)) : []), [names, state.registrations, c]);
   return (
     <div className="card overflow-hidden p-0">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-3 p-5 text-left">
-        <span className="flex-1"><b className="block font-display text-[17px] font-semibold">Direct invite analysis</b><span className="text-[13.5px] text-ink-soft"><b className="num">{b.direct.total}</b> of {b.total} registered without an inviter{c.includeDirect ? ". They are on this board." : ""}</span></span>
+        <span className="flex-1"><b className="block font-display text-[17px] font-semibold">Direct invite analysis</b><span className="text-[13.5px] text-ink-soft"><b className="num">{b.direct.total}</b> of {b.total} registered without an inviter or an outreach</span></span>
         <ChevronDown size={18} className={cx("transition-transform", open && "rotate-180")} />
       </button>
       {open && (
@@ -199,7 +219,7 @@ function DirectAnalysis({ e, c, b, names }: { e: ChurchEvent; c: EventChallenge;
 function ChallengeForm({ e, c, onClose, onSaved }: { e: ChurchEvent; c?: EventChallenge; onClose: () => void; onSaved: (id: string) => void }) {
   const { me, put, drop, newId } = useStore();
   const [f, setF] = useState(() => ({ name: c?.name ?? "", description: c?.description ?? "", start: c?.start ?? todayLagos(), end: c?.end ?? e.days.at(-1) ?? todayLagos(), target: c?.target ? String(c.target) : "", prize: c?.prize ?? "",
-    includeDirect: !!c?.includeDirect, includeEarlier: !!c?.includeEarlier, status: c?.status ?? "open" as EventChallenge["status"] }));
+    includeDirect: !!c?.includeDirect, outreachCounts: !!c?.outreachCounts, includeEarlier: !!c?.includeEarlier, status: c?.status ?? "open" as EventChallenge["status"] }));
   const [err, setErr] = useState("");
   if (!me) return null;
   const save = () => {
@@ -207,7 +227,7 @@ function ChallengeForm({ e, c, onClose, onSaved }: { e: ChurchEvent; c?: EventCh
     if (!f.start || !f.end) return setErr("Choose when it starts and ends.");
     if (f.end < f.start) return setErr("It ends before it starts. Check the dates.");
     const x: EventChallenge = { id: c?.id ?? newId("ec"), eventId: e.id, createdById: c?.createdById ?? me.id, at: c?.at ?? new Date().toISOString(), name: f.name.trim(), description: f.description.trim() || undefined, start: f.start, end: f.end,
-      target: Number(f.target) > 0 ? Math.round(Number(f.target)) : undefined, prize: f.prize.trim() || undefined, includeDirect: f.includeDirect, includeEarlier: f.includeEarlier, status: f.status };
+      target: Number(f.target) > 0 ? Math.round(Number(f.target)) : undefined, prize: f.prize.trim() || undefined, includeDirect: f.includeDirect, outreachCounts: f.outreachCounts || undefined, includeEarlier: f.includeEarlier, status: f.status };
     put("eventChallenges", x, `${c ? "updated" : "started"} the invite challenge ${x.name} for ${e.title}`);
     toast(c ? "Challenge saved" : "Challenge started"); onSaved(x.id); onClose();
   };
@@ -225,7 +245,7 @@ function ChallengeForm({ e, c, onClose, onSaved }: { e: ChurchEvent; c?: EventCh
           <Field label="Target registrations (optional)"><input className={inputCls} type="number" min={1} inputMode="numeric" value={f.target} onChange={(x) => setF({ ...f, target: x.target.value })} placeholder="300" /></Field>
           <Field label="Prize (optional)"><input className={inputCls} value={f.prize} onChange={(x) => setF({ ...f, prize: x.target.value })} placeholder="A study Bible" /></Field>
         </div>
-        {row("Include direct invite", "Registrations without an inviter join the board as “Direct invite”. Everyone sees the board as you set it.", f.includeDirect, (v) => setF({ ...f, includeDirect: v }))}
+        {row("Outreach registrations count for the worker", "People registered at an outreach count for the member who recorded them. Off: each outreach shows as its own line, not ranked.", f.outreachCounts, (v) => setF({ ...f, outreachCounts: v }))}
         {row("Include earlier registrations", "Also count registrations from before it started.", f.includeEarlier, (v) => setF({ ...f, includeEarlier: v }))}
         {c && row("Open", "Switch off to close the challenge. The board stays.", f.status === "open", (v) => setF({ ...f, status: v ? "open" : "closed" }))}
         {c && <Button variant="ghost" className="text-alert" onClick={async () => { if (await confirmAsk(`Delete ${c.name}?`, { body: "The board goes. Registrations and who invited them stay.", ok: "Delete", danger: true })) { drop("eventChallenges", c.id, `deleted the invite challenge ${c.name}`); onClose(); } }}><Trash2 size={15} /> Delete this challenge</Button>}

@@ -88,7 +88,7 @@ No environment variables are needed while it runs on demo data. For live mode an
 
 ## Tests
 
-`npm test` runs 358 tests (including the real database rules in an in-memory Postgres): permissions (care notes, welfare, branch pastors, assistants, approvals and end dates), the journey and probation, auto-assignment, Ask Traqi's spelling tolerance, downloads (never care, welfare or prayer; hidden phone numbers; no spreadsheet formulas), events, emails and Lagos-time scheduling, theme contrast, and saving (every saved field is a real database column).
+`npm test` runs 415 tests (including the real database rules in an in-memory Postgres): permissions (care notes, welfare, branch pastors, assistants, approvals and end dates), the journey and probation, auto-assignment, Ask Traqi's spelling tolerance, downloads (never care, welfare or prayer; hidden phone numbers; no spreadsheet formulas), events, emails and Lagos-time scheduling, theme contrast, and saving (every saved field is a real database column).
 
 Not done yet, on purpose: branch pastors are limited to their branch inside the app; the database itself still lets any church staff member read across branches. Tighten that before a church with branches goes live.
 

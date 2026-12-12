@@ -15,7 +15,7 @@ export type EmailSummary = {
   classesFinishedMonth: number; people: number; serving: number;
 };
 export type Email = { subject: string; html: string; text: string };
-export type EmailKind = "daily" | "monday" | "monthly" | "event_reminder" | "test" | "brief" | "message";
+export type EmailKind = "daily" | "monday" | "monthly" | "event_reminder" | "test" | "brief" | "message" | "ticket" | "outreach";
 /** Round 13: one pastor's week, from email_brief. Counts and names only: never care notes, welfare details or prayer requests. */
 export type BriefData = { call: { name: string; missed: number }[]; testimonies: number; budgets: number; welfare: number };
 

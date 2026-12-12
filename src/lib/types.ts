@@ -430,6 +430,10 @@ export type Registration = {
   invitedByName?: string;
   /** The closest match, asked "You invited Ada Obi. Yes or No?". Direct until they say Yes. */
   inviteAsk?: { personId: string; name: string; typed: string; status: "waiting" | "yes" | "no"; at: string; answeredAt?: string };
+  // ---- Round 17: set by the database only ----
+  /** How they registered. */ source?: "page" | "door" | "outreach" | "flyer";
+  /** The outreach that brought them (recorded there, or from its flyer QR). */ outreachId?: string;
+  contactId?: string; recordedById?: string; recordedByName?: string;
 };
 
 export type CountLine = { category: string; amount: number; currency: string };
@@ -469,7 +473,21 @@ export type Invite = { token: string; personId: string; roleId?: string; byId: s
 /** An outreach or evangelism the church plans, with its own link for the team. */
 /** Who else follows up the people met, besides the Follow-up department: all leaders, and/or whole departments. */
 export type ExtraFollowers = { leaders?: boolean; groupIds?: string[] };
-export type Outreach = { id: string; name: string; date: string; area?: string; createdById: string; at: string; extraFollowers?: ExtraFollowers };
+export type Outreach = {
+  id: string; name: string; date: string; area?: string; createdById: string; at: string; extraFollowers?: ExtraFollowers;
+  // ---- Round 17: an outreach for an event, with a public link anyone on the team opens ----
+  /** The event people can register for. */ eventId?: string;
+  /** Where the team goes; workers pick theirs. */ areas?: string[];
+  /** The department that receives prayer requests (default: a group tagged prayer). */ prayerGroupId?: string;
+  /** Four digits asked once on each phone; the QR carries it. */ code?: string;
+  /** The link for an outreach with no event: traqi.church/heirs/outreach/<slug>. */ slug?: string;
+  /** The lead switched the link off. */ paused?: boolean;
+  /** People reached who weren't interested: counted, nothing kept. */ reached?: number;
+};
+/** What someone met at an outreach is open to (round 17). */
+export type OpenTo = "coming" | "maybe" | "church" | "prayer" | "salvation";
+/** What would help them come to the event. */
+export type OutreachHelp = { reminders?: boolean; transport?: string; childcare?: boolean; other?: string };
 /** A soul-winning challenge: people join, log who they meet, and see how everyone is doing. */
 export type Challenge = {
   id: string; name: string; description?: string; start: string; end: string; target?: number; targetEach?: number;
@@ -481,8 +499,10 @@ export type EventChallenge = {
   /** Dates, both included: YYYY-MM-DD. */
   start: string; end: string;
   target?: number; prize?: string;
-  /** Registrations with no inviter join the board as "Direct invite". Set by the challenge's creators and editors. */
+  /** Older setting: registrations with no inviter now always show as an unranked "Direct invite" line (round 17). */
   includeDirect?: boolean;
+  /** Round 17: registrations recorded at an outreach count for the member who recorded them (otherwise an unranked outreach line). */
+  outreachCounts?: boolean;
   /** Also count registrations from before it started. */
   includeEarlier?: boolean;
   status: "open" | "closed"; createdById: string; at: string;
@@ -492,6 +512,15 @@ export type OutreachContact = {
   id: string; name: string; phone: string; area?: string; note?: string; outreachId?: string; challengeId?: string; byId: string; at: string;
   consent: true; assigneeId?: string; status: "new" | "reached";
   contacts?: { at: string; byId: string; outcome: string }[];
+  // ---- Round 17 ----
+  openTo?: OpenTo[]; firstName?: string; lastName?: string;
+  /** Their WhatsApp number when it isn't `phone`. */ whatsapp?: string;
+  email?: string; gender?: "M" | "F"; children?: number; help?: OutreachHelp; prayerPoint?: string;
+  /** Who recorded them when it wasn't a member (`byId` is then empty). */ by?: { volunteerId: string; name: string; phone: string };
+  /** Added with "Add someone with them": this is the first person's contact. */ withId?: string;
+  eventId?: string; registrationId?: string; ticket?: string;
+  /** Someone already in Traqi with this number. */ personId?: string;
+  /** Only the person who registered them follows up (they came for the event only). */ followUp?: "registrar";
 };
 /**
  * What a committee member may do besides contribute. The head and assistant head may do all of it.

@@ -412,7 +412,9 @@ export function buildMore({ people, groups, P, cases, dayISO, stampISO }: Input)
   ];
   const downloads: DownloadLog[] = [];
   // An outreach last Saturday, and people members met on their own
-  const outreaches: Outreach[] = [{ id: "or1", name: "Ojota Market Evangelism", date: dayISO(-4), area: "Ojota", createdById: P.outreach.id, at: stampISO(-8 * 24) }];
+  const outreaches: Outreach[] = [{ id: "or1", name: "Ojota Market Evangelism", date: dayISO(-4), area: "Ojota", createdById: P.outreach.id, at: stampISO(-8 * 24) },
+    // Round 17: today's outreach for the youth conference: traqi.church/heirs/rise-2026/outreach, code 2026
+    { id: "or-rise", name: "Rise outreach, Ikeja", date: dayISO(0), eventId: "ev-youth", areas: ["Ikeja", "Ogba", "Agege"], area: "Ikeja", code: "2026", reached: 14, createdById: P.outreach.id, at: stampISO(-48) }];
   const met = [["Chukwuemeka Obi", "0803 555 0101", "Ojota"], ["Halimat Yusuf", "0805 555 0102", "Ojota"], ["Tunde Adebayo", "0807 555 0103", "Ketu"], ["Grace Nwosu", "0809 555 0104", "Ojota"], ["Bayo Ogun", "0802 555 0105", "Mile 12"]];
   const outreachContacts: OutreachContact[] = [
     ...met.map(([name, phone, area], i): OutreachContact => ({ id: `oc${i + 1}`, name, phone, area, outreachId: "or1", byId: [P.outreach.id, P.worker.id, P.membership.id][i % 3], at: stampISO(-4 * 24 + i), consent: true,
@@ -420,6 +422,31 @@ export function buildMore({ people, groups, P, cases, dayISO, stampISO }: Input)
       contacts: i < 2 ? [{ at: stampISO(-3 * 24), byId: P.worker.id, outcome: "Called. Happy to come on Sunday." }] : [] })),
     { id: "oc6", name: "Ifeoma Eze", phone: "0806 555 0106", area: "Yaba", byId: P.member.id, at: stampISO(-30), consent: true, status: "new", note: "My colleague at work. Asked about our youth programme." },
   ];
+  // Round 17: people met at the Rise outreach this morning, some registered there (and one from the flyer QR)
+  const yevent = events.find((e) => e.id === "ev-youth");
+  const riseMet: [string, string, string, OutreachContact["openTo"], OutreachContact["help"]?, number?][] = [
+    ["Kunle", "Ajayi", "Ikeja", ["coming"], { transport: "Ikeja under bridge" }],
+    ["Blessing", "Okafor", "Ikeja", ["coming", "church"], { reminders: true }, 2],
+    ["Ibrahim", "Musa", "Ogba", ["maybe"]],
+    ["Chiamaka", "Nnadi", "Ogba", ["coming", "salvation"], { transport: "Ogba bus stop", childcare: true }, 1],
+    ["Seun", "Bakare", "Agege", ["prayer"]],
+    ["Esther", "Daniel", "Ikeja", ["church"]],
+    ["Victor", "Uche", "Agege", ["coming"]],
+  ];
+  if (yevent) riseMet.forEach(([fn, ln, area, open, help, kids], i) => {
+    const cid = `oc-rise${i + 1}`, phone = `+234 81${i + 3} 777 ${String(2000 + i * 37).slice(0, 4)}`;
+    const by = [P.worker.id, P.membership.id, ""][i % 3];
+    const coming = open?.includes("coming");
+    const ticket = coming ? `RI26-${String(67 + riseMet.slice(0, i).filter((x) => x[3]?.includes("coming")).length).padStart(5, "0")}` : undefined;
+    if (coming) registrations.push({ id: `rg-rise${i + 1}`, eventId: "ev-youth", name: `${fn} ${ln}`, firstName: fn, lastName: ln, phone, guests: 0, days: [], answers: {}, ticket: ticket!, status: "confirmed", checkins: [], sessions: [],
+      at: stampISO(-3 + i * 0.2), type: "individual", source: "outreach", outreachId: "or-rise", contactId: cid, recordedById: by || undefined, recordedByName: by ? undefined : "Tolu Bamidele" });
+    outreachContacts.push({ id: cid, name: `${fn} ${ln}`, firstName: fn, lastName: ln, phone, area, openTo: open, help, children: kids, outreachId: "or-rise", eventId: "ev-youth",
+      byId: by, by: by ? undefined : { volunteerId: "v-tolu", name: "Tolu Bamidele", phone: "+2348099990000" }, at: stampISO(-3 + i * 0.2), consent: true, status: "new",
+      assigneeId: open?.some((k) => k === "church" || k === "salvation") ? P.worker.id : open?.includes("prayer") ? P.membership.id : undefined,
+      followUp: open?.every((k) => k === "coming" || k === "maybe") ? "registrar" : undefined, registrationId: coming ? `rg-rise${i + 1}` : undefined, ticket, prayerPoint: open?.includes("prayer") ? "For a job" : undefined });
+  });
+  if (yevent) registrations.push({ id: "rg-rise-flyer", eventId: "ev-youth", name: "Funke Adeleke", firstName: "Funke", lastName: "Adeleke", phone: "+234 810 777 9911", guests: 0, days: [], answers: {}, ticket: "RI26-00071",
+    status: "confirmed", checkins: [], sessions: [], at: stampISO(-1), type: "individual", source: "flyer", outreachId: "or-rise", inviteAsked: true });
   // The youth conference has a planning committee and two department budgets waiting on it
   const yev = events.find((e) => e.id === "ev-youth");
   if (yev) yev.committee = {

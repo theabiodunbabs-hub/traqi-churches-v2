@@ -53,6 +53,8 @@ export function useDemoRegister() {
         id: i === 0 ? leadId : newId("rg"), eventId: e.id, personId: pid,
         firstName: p.firstName?.trim() || undefined, lastName: p.lastName?.trim() || undefined, name: p.name, altPhone: intlPhone(p.altPhone, country) || undefined, phone, email: p.email || undefined,
         guests: 0, days: r.days, answers: p.answers, ticket, status, checkins: [], at: new Date().toISOString(), type: r.type, byRegId: i === 0 ? undefined : leadId, sessions: [], category: cat?.id, ...shareAttribution(inv, pid),
+        // Round 17: from an outreach's flyer QR (and nobody invited them)
+        ...(r.outreach && !inv.invitedById && state.outreaches.some((o) => o.id === r.outreach && o.eventId === e.id) ? { source: "flyer" as const, outreachId: r.outreach } : {}),
       });
       tickets.push({ name: p.name, ticket, status, category: cat?.id });
     }

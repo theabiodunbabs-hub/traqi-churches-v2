@@ -118,6 +118,48 @@ ${ref ? `<div style="font-family:${SANS};margin-top:8px;font-size:12px;line-heig
 
 export { personalise };
 
+/**
+ * Round 17: a ticket, emailed the moment someone registers (on the event page, at an outreach or from its flyer).
+ * The church's header and footer, then the ticket: code, QR for the door, date, time, place and Add to calendar.
+ */
+export function ticketEmail(church: MessageChurch, base: string, ev: MessageEvent, firstName: string, ticket: string, o: { status?: string; help?: { transport?: string; childcare?: boolean; reminders?: boolean } | null } = {}): Email {
+  const p = palette(church.color, church.accent);
+  const link = `${base}/${church.slug}/${ev.slug}`;
+  const cal = calendarLink(ev, church, link);
+  const title = o.status === "waitlist" ? `You're on the waiting list for ${ev.title}` : o.status === "pending" ? `Your registration for ${ev.title}` : `Your ticket for ${ev.title}`;
+  const lead = o.status === "waitlist" ? "You're on the waiting list. We'll let you know as soon as a place opens." : o.status === "pending" ? "Your registration is waiting for the church to confirm it. Keep this ticket." : "You're registered! Show this ticket at the door, or just give your phone number.";
+  const help = [o.help?.transport && `We'll contact you about transport from ${esc(o.help.transport)}.`, o.help?.childcare && "We'll contact you about childcare.", o.help?.reminders && "We'll send you reminders before the day."].filter(Boolean);
+  const label = (t: string) => `<div style="font-family:${SANS};font-size:11px;line-height:14px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:${p.muted}">${t}</div>`;
+  const value = (t: string) => `<div style="font-family:${SANS};font-size:15px;line-height:20px;font-weight:700;color:${p.ink};margin-top:4px">${t}</div>`;
+  const inner = `<tr><td class="px" style="padding:30px 36px 8px">
+<p style="margin:0 0 10px;font-family:${SANS};font-size:18px;line-height:26px;font-weight:800;color:${p.ink}">Hello ${esc(firstName)},</p>
+<p style="margin:0 0 20px;font-family:${SANS};font-size:15px;line-height:23px;color:${p.soft}">${lead}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px dashed ${p.tint2};border-radius:18px;background:${p.tint}" bgcolor="${p.tint}"><tr><td align="center" style="padding:22px 18px">
+<div style="font-family:${SANS};font-size:12px;line-height:16px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:${p.muted}">${esc(ev.title)}</div>
+<div style="font-family:${SANS};font-size:30px;line-height:38px;font-weight:800;letter-spacing:3px;color:${p.strong};margin-top:6px">${esc(ticket)}</div>
+<div style="margin-top:14px">${img(`${base}/api/qr?v=${encodeURIComponent(ticket)}`, 168, 168, `Ticket ${ticket}`, "margin:0 auto;border-radius:12px;background:#ffffff")}</div>
+<div style="font-family:${SANS};font-size:13px;line-height:18px;color:${p.muted};margin-top:10px">Show this at the door</div>
+</td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:18px;border:1px solid ${p.line};border-radius:16px"><tr>
+<td class="stack" valign="top" style="padding:14px 16px;border-right:1px solid ${p.line}">${label("Date")}${value(watDate(ev.start))}</td>
+<td class="stack" valign="top" style="padding:14px 16px;${ev.mode !== "virtual" && ev.venue ? `border-right:1px solid ${p.line}` : ""}">${label("Time")}${value(watTime(ev.start))}</td>
+${ev.mode !== "virtual" && ev.venue ? `<td class="stack" valign="top" style="padding:14px 16px">${label("Where")}${value(esc(ev.venue))}</td>` : ""}
+</tr></table>
+${help.length ? `<p style="margin:18px 0 0;font-family:${SANS};font-size:14px;line-height:21px;color:${p.ink}">${help.join(" ")}</p>` : ""}
+<div style="margin:22px 0 26px">${cal ? button(cal, "Add to calendar", p) : ""}&nbsp;&nbsp;${button(link, "Event details", p, true)}</div>
+</td></tr>`;
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light">
+<title>${esc(title)}</title>
+<style>@media (max-width:620px){.px{padding-left:22px!important;padding-right:22px!important}.hide-sm{display:none!important;width:0!important}.stack{display:block!important;width:auto!important;border-right:0!important;border-bottom:1px solid #e9e7f0}.wrap{padding:0!important}.card{border-radius:0!important}}</style></head>
+<body style="margin:0;padding:0;background:${p.page}">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(`Ticket ${ticket} for ${ev.title}`)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${p.page}" bgcolor="${p.page}"><tr><td align="center" class="wrap" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="card" style="max-width:640px;background:#ffffff;border-radius:18px;overflow:hidden;font-family:${SANS};color:${p.ink}" bgcolor="#ffffff">
+${header(church, p, base)}${inner}${footer(church, p, base)}
+</table></td></tr></table></body></html>`;
+  return { subject: title, html, text: plain(html) };
+}
+
 // ---------------- Pieces ----------------
 const logoOk = (l?: string | null) => !!l && /^https:\/\//.test(l);
 const initials = (name: string) => name.replace(/^the\s+/i, "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
-import { eventFeedback, eventGoogle, eventInviteCard, eventMemberStatus, eventPage, myInviteCard, shareMyFace, registerEvent, registerEventMember } from "@/lib/live";
+import { eventFeedback, eventGoogle, eventInviteCard, eventMemberStatus, eventPage, myInviteCard, shareMyFace, registerEvent, registerEventMember, sendTicketEmail } from "@/lib/live";
 import { invitePath } from "@/lib/invite-link";
 import { EventLanding, type Inviter, type MemberFlow, type RegResult } from "./event-landing";
 import { useDemoFeedback, useDemoRegister } from "./event-page";
@@ -31,7 +31,7 @@ export function useMemberFlow(church: string, event: string, back: string): Memb
   const liveMember = useMemo<MemberFlow>(() => ({
     status: async () => { const s = await eventMemberStatus(church, event); churchOf.current = s.churchId; return s; },
     google: () => eventGoogle(back),
-    register: async (r) => { const x = await registerEventMember(church, event, r); churchOf.current = x.churchId ?? churchOf.current; return x as RegResult; },
+    register: async (r) => { const x = await registerEventMember(church, event, r); churchOf.current = x.churchId ?? churchOf.current; emailTickets(church, event, x as RegResult); return x as RegResult; },
     dashboard: () => { if (churchOf.current) { try { localStorage.setItem("traqi-church", churchOf.current); } catch { /* storage unavailable */ } } location.href = "/today"; },
   }), [church, event, back]);
   const e = state.events.find((x) => x.slug === event && x.status === "published");
@@ -85,6 +85,13 @@ export function useMyInvite(church: string, event: string): [Inviter | null, () 
  * The public event page, from the official link (traqi.church/heirs/rise-2026), someone's invite link
  * (traqi.church/heirs/rise-2026/tunde) or the older /e/ link. An unknown invite name is just the normal page.
  */
+/** Round 17: the flyer QR from an outreach (…/charisma26?from=<outreach>) tags the registration to it. */
+const fromOutreach = () => (typeof location !== "undefined" ? new URLSearchParams(location.search).get("from") ?? undefined : undefined);
+/** Round 17: every new ticket is emailed at once (the server sends each only once, and only just after registering). */
+function emailTickets(church: string, event: string, x: RegResult) {
+  for (const t of x.tickets ?? [{ ticket: x.ticket, status: x.status, name: "" }]) if (t.status !== "already" && t.ticket) void sendTicketEmail({ church, event, ticket: t.ticket });
+}
+
 export function PublicEvent({ church, event, inviter }: { church: string; event: string; inviter?: string }) {
   const { ready, mode, state, shareFace } = useStore();
   const [mine, askMine] = useMyInvite(church, event);
@@ -112,13 +119,13 @@ export function PublicEvent({ church, event, inviter }: { church: string; event:
     if (live === undefined) return <div className="skeleton h-screen rounded-none" />;
     if (!live) return <Missing />;
     return <EventLanding e={live.event} church={live.church} registered={live.registered} recent={live.recent}
-      onRegister={async (r) => (await registerEvent(church, event, r as unknown as Record<string, unknown>)) as RegResult}
+      onRegister={async (r) => { const x = (await registerEvent(church, event, { ...r, outreach: fromOutreach() } as unknown as Record<string, unknown>)) as RegResult; emailTickets(church, event, x); return x; }}
       onFeedback={(t, a) => eventFeedback(church, event, t, a)} member={member} inviter={by} mine={mine} onShared={onShared} />;
   }
   if (!e || (church !== state.church.slug && church !== "demo")) return <Missing />;
   const c = eventCounts(state, e);
   return <EventLanding e={e} church={{ name: state.church.name, slug: state.church.slug, profile: state.church.profile }} registered={c.people}
-    recent={c.confirmed.slice(-4).map((r) => r.name)} onRegister={(r) => demoRegister(e, r)} onFeedback={(t, a) => demoFeedback(e, t, a)} member={member} inviter={by} mine={mine} onShared={onShared} />;
+    recent={c.confirmed.slice(-4).map((r) => r.name)} onRegister={(r) => demoRegister(e, { ...r, outreach: fromOutreach() })} onFeedback={(t, a) => demoFeedback(e, t, a)} member={member} inviter={by} mine={mine} onShared={onShared} />;
 }
 
 function Missing() {

@@ -83,7 +83,7 @@ export async function signedIn(db: DB, req: Request, churchId: string) {
 
 export async function send(db: DB, churchId: string | null, kind: EmailKind, to: string, mail: Email, sender?: Sender): Promise<"sent" | "skipped" | "failed" | "capped" | "quiet"> {
   const log = (status: string, detail?: string, resendId?: string) => db.from("email_log").insert({ church_id: churchId, kind, to_email: to, subject: mail.subject, status, detail, ...(resendId ? { resend_id: resendId } : {}) });
-  if (kind !== "test" && quietHours(lagosNow().hour)) { await log("quiet"); return "quiet"; }
+  if (kind !== "test" && kind !== "ticket" && quietHours(lagosNow().hour)) { await log("quiet"); return "quiet"; }
   if (!sendingOn()) { await log("skipped", "Email sending is off"); return "skipped"; }
   if ((await countToday(db)) >= DAILY_CAP() - 5) { await log("capped", "Daily limit reached"); return "capped"; }
   const from = sender?.from || process.env.EMAIL_FROM || `Traqi <hello@${emailDomain()}>`;

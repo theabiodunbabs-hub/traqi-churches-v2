@@ -34,14 +34,14 @@ describe("invite challenge boards", () => {
     expect(challengeRegs(s.registrations, ch({ start: day(-1), end: day(1) }))).toHaveLength(1);
     expect(challengeRegs(s.registrations, ch({ includeEarlier: true }))).toHaveLength(3);
   });
-  it("keeps direct off the board unless included, and always shows its kinds", () => {
+  it("shows Direct invite as an unranked line, and always shows its kinds", () => {
     const s = base();
     s.registrations = [reg(P.worker.id, -1), reg(null, -1), reg(null, -1, { inviteAsked: undefined }), reg(null, -1, { invitedByName: "Sister Bisi" }), reg(null, -1, { walkIn: true }), reg(null, -1, { inviteAsk: { personId: "x", name: "X", typed: "x", status: "waiting", at: "" } }), reg(null, -1, { inviteAsk: { personId: "x", name: "X", typed: "x", status: "no", at: "" } })];
-    const off = leaderboard(s, ch());
-    expect(off.rows).toHaveLength(1);
-    expect(off.direct).toMatchObject({ total: 6, kinds: { before: 1, blank: 1, unmatched: 1, walkin: 1, waiting: 1, no: 1 } });
-    const on = leaderboard(s, ch({ includeDirect: true }));
-    expect(on.rows[0]).toMatchObject({ name: "Direct invite", direct: true, registered: 6, rank: 1 });
+    const b = leaderboard(s, ch());
+    expect(b.rows[0]).toMatchObject({ rank: 1, registered: 1 });
+    expect(b.rows[1]).toMatchObject({ name: "Direct invite", direct: true, registered: 6 });
+    expect(b.rows[1].rank).toBeUndefined();
+    expect(b.direct).toMatchObject({ total: 6, kinds: { before: 1, blank: 1, unmatched: 1, walkin: 1, waiting: 1, no: 1 } });
   });
   it("the checked-in board waits for the event to begin", () => {
     const s = base(); s.registrations = [reg(P.worker.id, -1, { checkins: [day(0)] })];
@@ -54,7 +54,7 @@ describe("invite challenge boards", () => {
   it("adds up departments and makes the download", () => {
     const s = clone(); const b = leaderboard(s, s.eventChallenges[2]);
     const d = byDepartment(b.rows);
-    expect(d.reduce((t, x) => t + x.registered, 0)).toBe(b.rows.filter((r) => !r.direct).reduce((t, r) => t + r.registered, 0));
+    expect(d.reduce((t, x) => t + x.registered, 0)).toBe(b.rows.filter((r) => r.rank).reduce((t, r) => t + r.registered, 0));
     expect(challengeSheets(s.eventChallenges[2], b).map((x) => x.name)).toEqual(["Grand challenge", "Departments", "Direct invite"]);
   });
   it("only creators and editors run challenges (and so choose direct); the committee also sees the names", () => {

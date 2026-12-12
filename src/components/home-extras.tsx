@@ -16,6 +16,7 @@ import { fullName, money, telLink, waLink } from "@/lib/format";
 import { promptAfterProgramme } from "@/lib/testimonies";
 import { outflow, openTasksFor } from "@/lib/budgets";
 import { actionsFor, needsLead, totalOf } from "@/lib/funds";
+import { myPeople, remindTomorrow } from "@/lib/outreach";
 
 /** Round 13 on Home: the weekly brief (pastors), drifting people (heads), money decisions (Lead Pastor), family, testimonies, budget tasks. */
 export function HomeExtras() {
@@ -27,6 +28,7 @@ export function HomeExtras() {
   return (
     <div className="space-y-4">
       <MyCelebrationCard />
+      <RemindMyPeople />
       <CallTodayCard />
       {access.isPastoral && <BriefCard />}
       {access.isLead && <MoneyCard />}
@@ -131,6 +133,28 @@ export function DriftPage() {
 }
 
 /** Round 15: my pledges, and how far along they are. */
+/** Round 17: the person who registered people at an outreach reminds them the day before. */
+function RemindMyPeople() {
+  const { state, me } = useStore();
+  if (!me) return null;
+  const due = remindTomorrow(state, me.id);
+  const all = myPeople(state, me.id);
+  if (!due.length) return null;
+  const e = state.events.find((x) => x.id === due[0].eventId);
+  return (
+    <section className="card p-5">
+      <h2 className="font-display text-[18px] font-semibold">{e?.title ?? "The event"} is tomorrow</h2>
+      <p className="mt-0.5 text-[13.5px] text-ink-soft">Remind the {due.length === 1 ? "person" : `${due.length} people`} you registered at the outreach. A short WhatsApp is enough.</p>
+      <ul className="mt-2 divide-y divide-line">{due.slice(0, 8).map((c) => (
+        <li key={c.id} className="flex items-center gap-2 py-2.5"><span className="min-w-0 flex-1"><b className="block truncate text-[14.5px] font-medium">{c.name}</b>{c.ticket && <span className="text-[12.5px] text-muted">Ticket {c.ticket}</span>}</span>
+          <a href={telLink(c.phone)} aria-label={`Call ${c.name}`} className="rounded-xl bg-page p-2 ring-1 ring-line"><Phone size={15} /></a>
+          <a href={waLink(c.whatsapp ?? c.phone, `Hello ${c.name.split(" ")[0]}, it's ${me.firstName} from ${state.church.name}. Just reminding you about ${e?.title ?? "the event"} tomorrow. See you there!`)} target="_blank" rel="noreferrer" className="rounded-xl bg-page px-2.5 py-1.5 text-[13px] ring-1 ring-line">WhatsApp</a></li>
+      ))}</ul>
+      {all.length > due.length && <Link href="/outreach" className="mt-2 inline-flex min-h-10 items-center gap-1 text-[13.5px] font-medium text-brand">All your people <ArrowRight size={14} /></Link>}
+    </section>
+  );
+}
+
 function MyPledges() {
   const { state, me } = useStore();
   if (!me) return null;

@@ -21,8 +21,8 @@ describe("ticket IDs", () => {
   it("carry on from the highest number, and the committee can choose the start", () => {
     const s = clone(); const e = youth(s);
     expect(ticketPrefix(e)).toBe("RI26");
-    expect(nextTicket(e, s.registrations)).toBe("RI26-00067");
-    expect(nextTicket(e, s.registrations, 2)).toBe("RI26-00069");
+    expect(nextTicket(e, s.registrations)).toBe("RI26-00072");
+    expect(nextTicket(e, s.registrations, 2)).toBe("RI26-00074");
   });
 });
 
@@ -71,7 +71,7 @@ describe("check-in by many people at once", () => {
     const s = clone();
     const m = await desk(s, P.worker.id).walkin({ name: "New Walker", phone: "0809 111 2222" }, youth(s).days[0]);
     expect(m.result).toBe("in");
-    expect(m.reg.ticket).toBe("RI26-00067");
+    expect(m.reg.ticket).toBe("RI26-00072");
   });
 });
 

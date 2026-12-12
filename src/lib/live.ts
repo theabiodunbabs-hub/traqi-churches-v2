@@ -690,3 +690,38 @@ export async function cardPhotoByLinkLive(churchId: string, token: string, blob:
   if (r.error) throw new Error(r.error.message);
   return url;
 }
+
+// ---------------------------------------------------------------- Round 17: the outreach link (no login)
+export type OutreachInfo = {
+  needsCode?: boolean;
+  outreach?: { id: string; name: string; date: string; areas: string[]; area?: string };
+  church: { name: string; slug?: string; country?: string; logo?: string; color?: string };
+  event?: { id?: string; slug?: string; title: string; start?: string; end?: string; venue?: string; open?: boolean };
+};
+/** True when the phone has no signal (the entry waits on the phone and sends later). */
+export const offlineError = (e: unknown) => (typeof navigator !== "undefined" && !navigator.onLine) || /failed to fetch|fetch failed|network|load failed/i.test(String((e as Error)?.message ?? e));
+export async function outreachOpenLive(church: string, event: string | null, slug: string | null, code: string | null) {
+  const { data, error } = await db().rpc("outreach_open", { p_church: church, p_event: event, p_slug: slug, p_code: code });
+  if (error) throw new Error(error.message);
+  return data as OutreachInfo;
+}
+export async function outreachJoinLive(church: string, event: string | null, slug: string | null, code: string, who: { firstName?: string; lastName?: string; phone?: string; area?: string }) {
+  const { data, error } = await db().rpc("outreach_join", { p_church: church, p_event: event, p_slug: slug, p_code: code, p_who: who });
+  if (error) throw new Error(error.message);
+  return data as { token: string; volunteerId: string; name: string; member: boolean };
+}
+export async function outreachCaptureLive(token: string, entry: Record<string, unknown>) {
+  const { data, error } = await db().rpc("outreach_capture", { p_token: token, p_entry: entry });
+  if (error) throw new Error(error.message);
+  return data as { kind: "counted" } | { kind: "saved"; name: string; ticket?: string; status?: string; already?: boolean; again?: boolean; email?: string; phone: string; whatsapp: string };
+}
+export type MinePerson = { id: string; name: string; phone: string; whatsapp: string; openTo: string[]; ticket?: string; at: string; came?: boolean };
+export async function outreachMineLive(token: string) {
+  const { data, error } = await db().rpc("outreach_mine", { p_token: token });
+  if (error) throw new Error(error.message);
+  return data as { name: string; open: boolean; reached: number; people: MinePerson[] };
+}
+/** Ask the server to email a new ticket (or a Maybe's event details). It sends once, only for something just made. */
+export async function sendTicketEmail(x: { church: string; event: string; ticket: string } | { contact: string }) {
+  await fetch("/api/tickets/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(x) }).catch(() => {});
+}
