@@ -26,25 +26,25 @@ async function downloadQr(value: string, name: string) {
 export function OutreachShare({ o, onClose, onPause }: { o: Outreach; onClose: () => void; onPause: (o: Outreach) => void }) {
   const { state } = useStore();
   const e = state.events.find((x) => x.id === o.eventId);
-  const link = `${origin()}${outreachPath(state.church.slug, o, e)}`;
-  const qr = teamQr(origin(), outreachPath(state.church.slug, o, e), o);
+  /** The team's link carries the code, so nobody types it. The code is only asked when someone types the bare link. */
+  const link = teamQr(origin(), outreachPath(state.church.slug, o, e), o);
+  const qr = link;
   const flyer = e ? flyerLink(origin(), state.church.slug, e, o) : "";
-  const msg = `${o.name}: open ${link} and enter the code ${o.code} (or scan the QR). Add everyone you meet, even if you're not on Traqi.`;
+  const msg = `${o.name}: tap this link, put your name and phone, and add everyone you meet (you don't need to be on Traqi): ${link}`;
   return (
     <Sheet open onClose={onClose} title={o.name}>
       <div className="space-y-5 text-center">
         <section>
-          <p className="text-[14px] text-ink-soft">Everyone on the outreach opens this link, enters the code once, and adds each person they meet.</p>
+          <p className="text-[14px] text-ink-soft">Send the link to the team or let them scan the QR. They go straight in and add each person they meet.</p>
           <div className="mx-auto mt-4 w-fit rounded-3xl bg-white p-3 ring-1 ring-line"><QR value={qr} size={210} /></div>
-          <p className="mt-3 text-[12.5px] uppercase tracking-wider text-muted">Code</p>
-          <p className="num font-display text-[40px] font-bold tracking-[0.3em] text-brand">{o.code ?? "----"}</p>
           <div className="mt-2 flex items-center gap-1 rounded-xl bg-page p-1.5 pl-3 ring-1 ring-line"><span className="flex-1 truncate text-left text-[13.5px] font-medium">{bare(link)}</span>
             <Button className="py-1.5" onClick={() => { void copyText(link, "Copy the link").then((ok) => ok && toast("Link copied")); }}><Copy size={14} /> Copy</Button></div>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <a href={`https://wa.me/?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#25D366]/12 font-medium text-[#128c4a] ring-1 ring-[#25D366]/30"><WhatsAppIcon size={16} /> Send to the team</a>
             <Button onClick={() => onPause(o)}>{o.paused ? <><Play size={15} /> Open the link</> : <><Pause size={15} /> Pause the link</>}</Button>
           </div>
-          <p className="mt-2 text-[12.5px] text-muted">{o.paused ? "Paused: nobody can add people until you open it again." : `Works from ${shortDate(o.date)} minus a day to a day after.`}</p>
+          <p className="mt-3 text-[13px] text-ink-soft">Code <b className="num tracking-[0.2em] text-ink">{o.code ?? "----"}</b>: only needed if someone types the link without it. Don&apos;t post this link publicly; use the flyer QR for that.</p>
+          <p className="mt-1 text-[12.5px] text-muted">{o.paused ? "Paused: nobody can add people until you open it again." : `Works from ${shortDate(o.date)} minus a day to a day after.`}</p>
         </section>
         {e && (
           <section className="rounded-3xl bg-page p-4 ring-1 ring-line">

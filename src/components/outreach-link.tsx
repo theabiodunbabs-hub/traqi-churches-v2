@@ -2,7 +2,7 @@
 
 /**
  * Round 17: the outreach link. traqi.church/heirs/charisma26/outreach (or /heirs/outreach/<name> with no event).
- * Anyone on the team opens it, enters the four-digit code once (the QR carries it), says who they are, and adds each
+ * Anyone on the team opens it, goes straight in (the shared link and the QR carry the four-digit code; it is asked only when someone types the bare link), says who they are, and adds each
  * person met on one card. Works with no signal: entries wait on the phone and send when it's back.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";

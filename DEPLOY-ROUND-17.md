@@ -20,6 +20,6 @@ No new environment variables. Tickets go through Resend using the round 16 setti
 ## 3. Check it
 
 1. Follow-up › Outreach › **New outreach**: pick the event and the areas, then **Create**.
-2. **Link**: copy the link (e.g. `traqi.church/heirs/charisma26/outreach`) and the 4-digit code, or show the QR.
-3. On a phone, open the link, enter the code and your name and phone, then **Add someone** › Coming, with your own email. The ticket arrives by email, and the person shows in the event's registrations.
+2. **Link**: copy the link (e.g. `traqi.church/heirs/charisma26/outreach?c=2026`, which carries the code), send it to the team, or show the QR.
+3. On a phone, open the link (it already carries the code), give your name and phone, then **Add someone** › Coming, with your own email. The ticket arrives by email, and the person shows in the event's registrations.
 4. **Report** shows them under their area and your name.
