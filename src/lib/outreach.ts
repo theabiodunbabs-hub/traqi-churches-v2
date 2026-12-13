@@ -4,7 +4,7 @@
  * The database does the same in outreach_capture; these rules serve the demo, the app and the tests.
  */
 import type { SeedState } from "./seed";
-import type { ChurchEvent, OpenTo, Outreach, OutreachContact, OutreachHelp, Person, Registration } from "./types";
+import type { ChurchEvent, OpenTo, Outreach, OutreachContact, OutreachHelp, Person, PrayerRequest, Registration } from "./types";
 import { intlPhone, phoneKey } from "./phone";
 import { nextTicket } from "./event-mgmt";
 import { categoriesFor } from "./event-page";
@@ -36,14 +36,15 @@ const digits = (s?: string) => (s ?? "").replace(/\D/g, "");
 /** The same checks the database makes, so the card can say what's missing before sending. */
 export function checkEntry(e: Entry): string | null {
   const open = e.openTo as string[];
-  if (!open.length) return "Tap what they're open to.";
   if (open.includes("none")) return null;
+  // In the order the form asks: who they are, then what they said
   if ((e.firstName ?? "").trim().length < 1) return "Enter their first name.";
   if ((e.lastName ?? "").trim().length < 1) return "Enter their last name.";
   if (digits(e.phone).length < 10) return "Enter a phone number with at least 10 digits.";
   if (e.whatsapp && digits(e.whatsapp).length < 10) return "Enter a WhatsApp number with at least 10 digits, or tick Same as phone number.";
-  if (e.email && !EMAIL_OK.test(e.email.trim())) return "That email doesn't look right.";
+  if (!open.length) return "Tap what they said: at least one.";
   if (open.includes("coming") && open.includes("maybe")) return "Choose Coming or Maybe, not both.";
+  if (e.email && !EMAIL_OK.test(e.email.trim())) return "That email doesn't look right.";
   if (!e.consent) return "Ask if the church may contact them, then tick the box.";
   return null;
 }
@@ -95,7 +96,7 @@ export function followPool(s: SeedState, o: Outreach, open: OpenTo[], contactPoo
 
 // ---------------------------------------------------------------- Saving (the demo's outreach_capture)
 export type Recorder = { personId?: string; volunteerId: string; name: string; phone: string };
-export type CaptureWrite = { contact?: OutreachContact; prev?: OutreachContact; registration?: Registration; outreach?: Outreach; result: CaptureResult };
+export type CaptureWrite = { contact?: OutreachContact; registration?: Registration; outreach?: Outreach; prayer?: PrayerRequest; result: CaptureResult };
 
 export function capture(s: SeedState, o: Outreach, by: Recorder, x: Entry, ids: { contact: string; reg: string }, pool: (s: SeedState, x?: Outreach["extraFollowers"]) => string[], now = new Date()): CaptureWrite {
   const err = checkEntry(x);
@@ -109,17 +110,19 @@ export function capture(s: SeedState, o: Outreach, by: Recorder, x: Entry, ids: 
   if (!x.withId && recent.length >= 40) throw new Error("You've added 40 people in 10 minutes. Wait a few minutes, then carry on.");
 
   const country = s.church.country;
-  const open = x.openTo as OpenTo[];
+  let open = x.openTo as OpenTo[];
   const first = x.firstName!.trim(), last = x.lastName!.trim(), name = `${first} ${last}`;
   const phone = intlPhone(x.phone, country), whatsapp = x.whatsapp?.trim() ? intlPhone(x.whatsapp, country) : phone;
   const email = x.email?.trim().toLowerCase() || undefined;
   const key = phoneKey(phone, country);
 
-  // Met twice at this outreach: one person, with both answers
+  // Met twice at this outreach (same phone): one person with everything they said, and whatever the new answers need
+  // (Coming registers them now, a new prayer point reaches the Prayer page)
   const prev = s.outreachContacts.find((c) => c.outreachId === o.id && phoneKey(c.phone, country) === key);
+  const cid = prev?.id ?? ids.contact;
   if (prev) {
-    const merged: OutreachContact = { ...prev, openTo: [...new Set([...(prev.openTo ?? []), ...open])], email: prev.email ?? email, help: { ...prev.help, ...x.help }, prayerPoint: prev.prayerPoint ?? x.prayerPoint };
-    return { prev: merged, result: { kind: "saved", name: prev.name, ticket: prev.ticket, again: true, email: merged.email, phone: prev.phone, whatsapp: prev.whatsapp ?? prev.phone } };
+    open = [...new Set([...(prev.openTo ?? []), ...open])];
+    if (open.includes("coming")) open = open.filter((k) => k !== "maybe");
   }
 
   const known = s.people.find((p) => phoneKey(p.phone, country) === key || (!!whatsapp && phoneKey(p.phone, country) === phoneKey(whatsapp, country)));
@@ -140,20 +143,50 @@ export function capture(s: SeedState, o: Outreach, by: Recorder, x: Entry, ids: 
         id: ids.reg, eventId: e.id, personId: known?.id, firstName: first, lastName: last, name,
         phone: whatsapp, altPhone: whatsapp !== phone ? phone : undefined, email,
         guests: 0, days: [], answers: {}, ticket, status, checkins: [], sessions: [], at: now.toISOString(), type: "individual", category: cat?.id,
-        source: "outreach", outreachId: o.id, contactId: ids.contact, recordedById: by.personId, recordedByName: by.name,
+        source: "outreach", outreachId: o.id, contactId: cid, recordedById: by.personId, recordedByName: by.name,
       };
     }
   }
-  const { pool: team, registrar } = followPool(s, o, open, pool);
-  const who = !registrar ? autoPick(s, { id: by.personId ?? "new", firstName: first, lastName: last, gender: x.gender, location: x.area } as unknown as Person, team) : undefined;
-  const contact: OutreachContact = {
+  // Gave their life to Christ or visiting the church comes first, then prayer, then the person who registered them.
+  // Only one person calls them; met again, they keep the person already following them up.
+  const { pool: team, registrar: toRegistrar } = followPool(s, o, open, pool);
+  const keep = prev?.assigneeId;
+  const registrar = !keep && toRegistrar;
+  const who = keep ? { id: keep } : !registrar ? autoPick(s, { id: by.personId ?? "new", firstName: first, lastName: last, gender: x.gender, location: x.area } as unknown as Person, team) : undefined;
+  const point = x.prayerPoint?.trim() || undefined;
+  const regId = registration?.id ?? (already ? s.registrations.find((r) => r.eventId === e?.id && r.ticket === ticket)?.id : undefined);
+  const contact: OutreachContact = prev ? {
+    ...prev, openTo: open, email: prev.email ?? email, whatsapp: prev.whatsapp ?? (whatsapp !== phone ? whatsapp : undefined), area: prev.area ?? (x.area?.trim() || undefined), gender: prev.gender ?? x.gender,
+    children: Math.max(prev.children ?? 0, x.children ?? 0) || undefined, help: x.help && Object.values(x.help).some(Boolean) ? { ...prev.help, ...x.help } : prev.help,
+    prayerPoint: !point ? prev.prayerPoint : !prev.prayerPoint || prev.prayerPoint.includes(point) ? prev.prayerPoint ?? point : `${prev.prayerPoint}\n${point}`,
+    registrationId: prev.registrationId ?? regId, ticket: prev.ticket ?? ticket, assigneeId: prev.assigneeId ?? who?.id,
+    followUp: registrar ? prev.followUp : undefined, personId: prev.personId ?? known?.id,
+  } : {
     id: ids.contact, name, firstName: first, lastName: last, phone, whatsapp: whatsapp !== phone ? whatsapp : undefined, email, gender: x.gender, area: x.area?.trim() || undefined,
     openTo: open, children: x.children || undefined, help: x.help && Object.values(x.help).some(Boolean) ? x.help : undefined, prayerPoint: x.prayerPoint?.trim() || undefined,
     outreachId: o.id, eventId: e?.id, byId: by.personId ?? "", by: by.personId ? undefined : { volunteerId: by.volunteerId, name: by.name, phone: by.phone },
     withId: x.withId, at: now.toISOString(), consent: true, status: "new", assigneeId: who?.id, followUp: registrar ? "registrar" : undefined,
-    registrationId: registration?.id ?? (already ? s.registrations.find((r) => r.eventId === e?.id && r.ticket === ticket)?.id : undefined), ticket, personId: known?.id,
+    registrationId: regId, ticket, personId: known?.id,
   };
-  return { contact, registration, result: { kind: "saved", name, ticket, status, already, email, phone, whatsapp } };
+  // Prayer: the request goes to the Prayer page too, so the prayer team prays even when someone else makes the call
+  let prayer: PrayerRequest | undefined;
+  if (open.includes("prayer")) {
+    const had = s.prayers.find((p) => p.contactId === cid);
+    if (!had) prayer = { id: `pry-${cid}`, personId: contact.personId, body: contact.prayerPoint ?? "Asked for prayer at the outreach.", at: now.toISOString(), prayed: [], contactId: cid, from: { outreachId: o.id, outreach: o.name, name: contact.name, by: by.name } };
+    else if (contact.prayerPoint && had.body !== contact.prayerPoint) prayer = { ...had, body: contact.prayerPoint };
+  }
+  return { contact, registration, prayer, result: { kind: "saved", name: contact.name, ticket: contact.ticket ?? ticket, status, already, again: !!prev || undefined, email: contact.email, phone: contact.phone, whatsapp: contact.whatsapp ?? contact.phone } };
+}
+
+/** The demo's outreach_seen: someone at this outreach with this phone, or registered for its event. */
+export function seenBefore(s: SeedState, o: Outreach, phone: string, volunteerId: string) {
+  if (digits(phone).length < 10) return null;
+  const key = phoneKey(intlPhone(phone, s.church.country), s.church.country);
+  const c = s.outreachContacts.find((x) => x.outreachId === o.id && phoneKey(x.phone, s.church.country) === key);
+  const registered = !!o.eventId && s.registrations.some((r) => r.eventId === o.eventId && phoneKey(r.phone, s.church.country) === key);
+  if (!c && !registered) return null;
+  const by = c ? c.by?.name ?? s.people.find((p) => p.id === c.byId)?.firstName : undefined;
+  return { firstName: c?.firstName ?? c?.name.split(" ")[0], by, mine: c?.by?.volunteerId === volunteerId, at: c?.at, openTo: c?.openTo as string[] | undefined, registered };
 }
 
 // ---------------------------------------------------------------- What the outreach did

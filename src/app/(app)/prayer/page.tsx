@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, EyeOff, HandHeart, Lock, Plus, Settings2, Sparkles } from "lucide-react";
+import { Check, EyeOff, HandHeart, Lock, Megaphone, Plus, Settings2, Sparkles } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { Avatar, Badge, Button, Empty, PageHeader, Panel, Sheet, Tabs, Toggle, cx, toast } from "@/components/ui";
 import { ago, fullName } from "@/lib/format";
@@ -81,10 +81,13 @@ function Request({ p }: { p: PrayerRequest }) {
   return (
     <li className="rise rounded-3xl bg-surface p-5 ring-1 ring-line">
       <div className="flex items-center gap-3">
-        {p.anonymous ? <span className="flex size-9 items-center justify-center rounded-full bg-page text-muted ring-1 ring-line"><EyeOff size={15} /></span> : <Avatar person={who} size={36} />}
+        {p.anonymous ? <span className="flex size-9 items-center justify-center rounded-full bg-page text-muted ring-1 ring-line"><EyeOff size={15} /></span>
+          : who ? <Avatar person={who} size={36} />
+          : <span className="flex size-9 items-center justify-center rounded-full bg-brand-soft text-brand"><Megaphone size={15} /></span>}
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium">{p.anonymous ? "Someone in the church" : fullName(who)}</p>
+          <p className="truncate font-medium">{p.anonymous ? "Someone in the church" : who ? fullName(who) : p.from?.name ?? "Someone"}</p>
           <p className="text-[12.5px] text-muted">{ago(p.at)}{p.prayed.length ? ` · prayed for by ${p.prayed.length}` : ""}</p>
+          {p.from && <p className="text-[12.5px] text-brand">Met at {p.from.outreach}{p.from.by ? ` by ${p.from.by}` : ""}</p>}
         </div>
         {p.answered && <Badge tone="glow"><Sparkles size={11} /> Answered</Badge>}
       </div>

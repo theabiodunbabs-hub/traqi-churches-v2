@@ -721,6 +721,13 @@ export async function outreachMineLive(token: string) {
   if (error) throw new Error(error.message);
   return data as { name: string; open: boolean; reached: number; people: MinePerson[] };
 }
+/** Round 18: has someone on the team already met this phone number at this outreach (or is it registered)? */
+export type Seen = { firstName?: string; by?: string; mine?: boolean; at?: string; openTo?: string[]; registered?: boolean };
+export async function outreachSeenLive(token: string, phone: string): Promise<Seen | null> {
+  const { data, error } = await db().rpc("outreach_seen", { p_token: token, p_phone: phone });
+  if (error) return null;
+  return (data as Seen | null) ?? null;
+}
 /** Ask the server to email a new ticket (or a Maybe's event details). It sends once, only for something just made. */
 export async function sendTicketEmail(x: { church: string; event: string; ticket: string } | { contact: string }) {
   await fetch("/api/tickets/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(x) }).catch(() => {});

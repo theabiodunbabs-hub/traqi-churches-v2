@@ -15,9 +15,9 @@ const vol = { volunteerId: "v1", name: "Grace Adeyemi", phone: "+2348099990001" 
 function save(s: SeedState, o: Outreach, x: Entry, by = vol as typeof vol & { personId?: string }) {
   const w = capture(s, o, by, x, { contact: x.id, reg: `rg-${x.id}` }, contactPool);
   if (w.outreach) s.outreaches = s.outreaches.map((y) => (y.id === o.id ? w.outreach! : y));
-  if (w.prev) s.outreachContacts = s.outreachContacts.map((y) => (y.id === w.prev!.id ? w.prev! : y));
   if (w.registration) s.registrations.push(w.registration);
-  if (w.contact) s.outreachContacts.push(w.contact);
+  if (w.contact) s.outreachContacts = s.outreachContacts.some((y) => y.id === w.contact!.id) ? s.outreachContacts.map((y) => (y.id === w.contact!.id ? w.contact! : y)) : [...s.outreachContacts, w.contact];
+  if (w.prayer) s.prayers = s.prayers.some((y) => y.id === w.prayer!.id) ? s.prayers.map((y) => (y.id === w.prayer!.id ? w.prayer! : y)) : [...s.prayers, w.prayer];
   return w;
 }
 
@@ -46,7 +46,7 @@ describe("the outreach link", () => {
 describe("the capture card", () => {
   it("only asks what's needed, and says what's missing", () => {
     expect(checkEntry({ id: "x", openTo: ["none"] })).toBeNull();
-    expect(checkEntry({ id: "x", openTo: [] })).toMatch(/open to/);
+    expect(checkEntry(entry({ openTo: [] }))).toMatch(/at least one/);
     expect(checkEntry(entry({ consent: false }))).toMatch(/tick the box/);
     expect(checkEntry(entry({ phone: "0803" }))).toMatch(/phone/);
     expect(checkEntry(entry({ whatsapp: "123" }))).toMatch(/WhatsApp/);
@@ -174,5 +174,28 @@ describe("celebration photo links", () => {
   it("are long enough for the database (it refuses codes under 20 characters)", async () => {
     const { photoToken: token } = await import("@/lib/cards");
     for (let i = 0; i < 20; i++) expect(token().length).toBeGreaterThanOrEqual(20);
+  });
+});
+
+describe("round 18: the form follows the conversation", () => {
+  it("Coming + Prayer + Gave their life to Christ: registered, one follow-up caller, the prayer on the Prayer page", () => {
+    const s = clone(); const o = rise(s);
+    const w = save(s, o, entry({ id: "r18a", openTo: ["coming", "prayer", "salvation"], prayerPoint: "For a new job", phone: "08131110001" }));
+    expect(w.result).toMatchObject({ kind: "saved" });
+    expect(w.registration?.ticket).toBeTruthy();
+    expect(w.contact?.assigneeId).toBeTruthy();
+    expect(w.contact?.followUp).toBeUndefined();
+    expect(s.prayers.find((p) => p.contactId === "r18a")).toMatchObject({ body: "For a new job", from: { outreach: o.name, by: "Grace Adeyemi" } });
+  });
+  it("met again saying Coming: registered now, on the same record", () => {
+    const s = clone(); const o = rise(s);
+    save(s, o, entry({ id: "r18b", openTo: ["church"], phone: "08131110002" }));
+    const w = save(s, o, entry({ id: "r18c", openTo: ["coming"], phone: "0813 111 0002", email: "a@b.com" }));
+    expect(w.result).toMatchObject({ kind: "saved", again: true });
+    expect(w.registration?.contactId).toBe("r18b");
+    const c = s.outreachContacts.find((x) => x.id === "r18b")!;
+    expect(c.openTo?.sort()).toEqual(["church", "coming"]);
+    expect(c.ticket).toBe(w.registration?.ticket);
+    expect(s.outreachContacts.some((x) => x.id === "r18c")).toBe(false);
   });
 });

@@ -765,7 +765,9 @@ export type CounselRequest = {
 };
 export type CounselDelegate = { personId: string; title: string; perms: ("manage" | "approve" | "reply" | "reassign")[] };
 export type CounselSetup = { step: number; done?: boolean; delegates: CounselDelegate[]; link?: string; venue?: string };
-export type PrayerRequest = { id: string; personId: string; body: string; at: string; anonymous?: boolean; answered?: string; prayed: { byId: string; at: string }[] };
+export type PrayerRequest = { id: string; personId?: string; body: string; at: string; anonymous?: boolean; answered?: string; prayed: { byId: string; at: string }[];
+  /** Round 18: a prayer point from someone met at an outreach (they may not be on Traqi). */
+  contactId?: string; from?: { outreachId: string; outreach: string; name: string; by?: string } };
 /** Every download is written down: who, what, when. */
 export type DownloadLog = { id: string; byId: string; what: string; rows: number; at: string };
 export type AppFeedback = { id: string; byId: string; screen: string; text: string; at: string };

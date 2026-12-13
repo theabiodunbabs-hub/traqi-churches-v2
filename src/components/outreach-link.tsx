@@ -13,8 +13,9 @@ import { ticketCanvas } from "@/lib/keepsake";
 import { ticketStatusText } from "@/lib/ticket-draw";
 import { whenText } from "@/lib/events";
 import { categoryColor } from "@/lib/event-page";
+import { outreachSeenLive, type Seen } from "@/lib/live";
 import { offlineError, outreachCaptureLive, outreachJoinLive, outreachMineLive, outreachOpenLive, sendTicketEmail, ticketLinkLive, type MinePerson, type OutreachInfo } from "@/lib/live";
-import { OPEN_TO, capture, checkEntry, detailsText, linkOpen, shortTitle, ticketText, waLink, type CaptureResult, type Entry } from "@/lib/outreach";
+import { OPEN_TO, seenBefore, capture, checkEntry, detailsText, linkOpen, shortTitle, ticketText, waLink, type CaptureResult, type Entry } from "@/lib/outreach";
 import { contactPool, knownAs } from "./outreach";
 import { WhatsAppIcon } from "./care";
 import { Button, Field, cx, inputCls } from "./ui";
@@ -95,7 +96,8 @@ export function OutreachLink({ church, event, slug }: { church: string; event?: 
   const send = useCallback(async (s: Session, x: Entry): Promise<CaptureResult> => {
     if (LIVE) {
       const r = await outreachCaptureLive(s.token, x as unknown as Record<string, unknown>);
-      if (r.kind === "saved" && !r.again && info?.event?.slug) {
+      // Met again counts too: a second "Coming" registers them now (each email still goes only once)
+      if (r.kind === "saved" && info?.event?.slug) {
         if (r.ticket && r.email && !r.already) void sendTicketEmail({ church, event: info.event.slug, ticket: r.ticket });
         // The ticket's own link for the WhatsApp message: WhatsApp shows the ticket itself as the preview
         if (r.ticket) { const link = await ticketLinkLive({ church, event: info.event.slug, ticket: r.ticket }); if (link) (r as { link?: string }).link = link; }
@@ -107,12 +109,20 @@ export function OutreachLink({ church, event, slug }: { church: string; event?: 
     if (!o) throw new Error("This outreach link is closed.");
     const w = capture(state, o, { personId: s.personId, volunteerId: s.volunteerId, name: s.name, phone: s.phone ?? "" }, x, { contact: x.id, reg: newId("rg") }, contactPool);
     if (w.outreach) put("outreaches", w.outreach);
-    if (w.prev) put("outreachContacts", w.prev, `added more for ${w.prev.name}`);
     if (w.registration) putMany("registrations", [w.registration], `${w.registration.name} registered at ${o.name}`);
-    if (w.contact) put("outreachContacts", w.contact, `${s.name} met ${w.contact.name} at ${o.name}`);
+    if (w.contact) put("outreachContacts", w.contact, w.result.kind === "saved" && w.result.again ? `added more for ${w.contact.name}` : `${s.name} met ${w.contact.name} at ${o.name}`);
+    if (w.prayer) put("prayers", w.prayer, `a prayer request from ${o.name}`);
     if (w.result.kind === "saved" && w.result.ticket && info?.event?.slug) w.result.link = `${location.origin}/${church}/${info.event.slug}/ticket/${w.result.ticket}?k=demo`;
     return w.result;
   }, [church, demoOutreach, info?.event?.slug, newId, put, putMany, state]);
+
+  // "Already met?" while the phone number is typed
+  const lookup = useCallback(async (phone: string) => {
+    if (!session) return null;
+    if (LIVE) return outreachSeenLive(session.token, phone);
+    const o = demoOutreach(session.code);
+    return o ? seenBefore(state, o, phone, session.volunteerId) : null;
+  }, [session, demoOutreach, state]);
 
   // Entries that waited for a signal go when it's back
   const flushing = useRef(false);
@@ -232,7 +242,7 @@ export function OutreachLink({ church, event, slug }: { church: string; event?: 
       </div>
 
       {card && (
-        <CaptureCard key={cardKey} info={info} start={card} areas={mergeAreas(o.areas.length ? o.areas : o.area ? [o.area] : [], recent)} onClose={() => setCard(null)}
+        <CaptureCard key={cardKey} info={info} start={card} lookup={lookup} areas={mergeAreas(o.areas.length ? o.areas : o.area ? [o.area] : [], recent)} onClose={() => setCard(null)}
           onSave={async (x) => {
             try { const r = await send(session, x); bump("added"); usedArea(x.area); return { ok: r }; }
             catch (e) {
@@ -346,8 +356,9 @@ function JoinStep({ info, err, onJoin }: { info: OutreachInfo; err: string; onJo
 type SaveOutcome = { ok?: CaptureResult; queued?: boolean; error?: string };
 
 /** One person met. Only "What are they open to?" must be answered; the rest shows when it applies. */
-function CaptureCard({ info, start, areas, onClose, onSave, onWith, onNext }: {
+function CaptureCard({ info, start, areas, onClose, onSave, onWith, onNext, lookup }: {
   info: OutreachInfo; start: Partial<Entry>; areas: string[]; onClose: () => void;
+  /** Already met? Asked as soon as the phone number is long enough. */ lookup: (phone: string) => Promise<Seen | null>;
   onSave: (x: Entry) => Promise<SaveOutcome>; onWith: (x: Entry) => void; onNext: () => void;
 }) {
   const ev = info.event;
@@ -367,6 +378,16 @@ function CaptureCard({ info, start, areas, onClose, onSave, onWith, onNext }: {
   };
   const set = (p: Partial<Entry>) => { setX({ ...x, ...p }); setErr(""); };
   const coming = isOn("coming") && !!ev;
+  // As soon as the phone number is complete: has someone on the team met them already?
+  const [seen, setSeen] = useState<Seen | null>(null);
+  const phoneDigits = (x.phone ?? "").replace(/\D/g, "");
+  useEffect(() => {
+    if (phoneDigits.length < 10) { setSeen(null); return; }
+    let live = true;
+    const t = setTimeout(() => { void lookup(phoneDigits).then((r) => { if (live) setSeen(r); }).catch(() => {}); }, 450);
+    return () => { live = false; clearTimeout(t); };
+  }, [phoneDigits, lookup]);
+  const label = (o: string[]) => o.map((k) => OPEN_TO.find((c) => c.key === k)?.label(ev?.title)).filter(Boolean).join(", ");
   const save = async () => {
     const entry: Entry = { ...x, whatsapp: same ? undefined : x.whatsapp, email: x.email?.trim() || undefined };
     const e = checkEntry(entry);
@@ -412,9 +433,29 @@ function CaptureCard({ info, start, areas, onClose, onSave, onWith, onNext }: {
         </div>
       ) : (
         <>
-          <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4">
+          <div className="flex-1 space-y-6 overflow-y-auto px-4 py-4">
+            {/* 1. Who they are: what you learn first in a conversation */}
+            <section className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="First name"><input autoFocus autoCapitalize="words" className={inputCls} value={x.firstName ?? ""} onChange={(e) => set({ firstName: e.target.value })} /></Field>
+                <Field label="Last name"><input autoCapitalize="words" className={inputCls} value={x.lastName ?? ""} onChange={(e) => set({ lastName: e.target.value })} /></Field>
+              </div>
+              <Field label="Phone number"><input inputMode="tel" autoComplete="off" className={inputCls} value={x.phone ?? ""} onChange={(e) => set({ phone: e.target.value })} placeholder="0803 123 4567" /></Field>
+              {seen && (
+                <p className="rounded-xl bg-glow-soft px-3.5 py-2.5 text-[14px] leading-snug text-ink" role="status">
+                  {seen.firstName
+                    ? <>{seen.mine ? "You" : seen.by ?? "Someone on the team"} already met <b>{seen.firstName}</b>{seen.openTo?.length ? ` (${label(seen.openTo)})` : ""}. Saving adds to the same person{seen.registered ? "; they're registered already" : ""}.</>
+                    : <>This number is already registered for {ev?.title ?? "the event"}. Saving keeps their ticket.</>}
+                </p>
+              )}
+              <label className="flex min-h-11 items-center gap-3 text-[14.5px]"><input type="checkbox" checked={same} onChange={(e) => setSame(e.target.checked)} className="size-5 accent-brand" /> WhatsApp is the same as phone number</label>
+              {!same && <Field label="WhatsApp number"><input inputMode="tel" className={inputCls} value={x.whatsapp ?? ""} onChange={(e) => set({ whatsapp: e.target.value })} placeholder="0812 345 6789" /></Field>}
+            </section>
+
+            {/* 2. What they said: one or more */}
             <section>
-              <h2 className="mb-2 text-[15px] font-semibold">What are they open to?</h2>
+              <h2 className="text-[15px] font-semibold">What did they say?</h2>
+              <p className="mb-2 text-[13px] text-muted">Tap all that apply.</p>
               <div className="grid grid-cols-2 gap-2">
                 {OPEN_TO.filter((c) => ev || (c.key !== "coming" && c.key !== "maybe")).map((c) => (
                   <button key={c.key} type="button" aria-pressed={isOn(c.key)} onClick={() => toggle(c.key)}
@@ -426,29 +467,8 @@ function CaptureCard({ info, start, areas, onClose, onSave, onWith, onNext }: {
               </div>
             </section>
 
-            {open.length > 0 && (
-              <section className="space-y-3">
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="First name"><input autoFocus={!start.withId} className={inputCls} value={x.firstName ?? ""} onChange={(e) => set({ firstName: e.target.value })} /></Field>
-                  <Field label="Last name"><input className={inputCls} value={x.lastName ?? ""} onChange={(e) => set({ lastName: e.target.value })} /></Field>
-                </div>
-                <Field label="Phone number"><input inputMode="tel" autoComplete="off" className={inputCls} value={x.phone ?? ""} onChange={(e) => set({ phone: e.target.value })} placeholder="0803 123 4567" /></Field>
-                <label className="flex min-h-11 items-center gap-3 text-[14.5px]"><input type="checkbox" checked={same} onChange={(e) => setSame(e.target.checked)} className="size-5 accent-brand" /> WhatsApp is the same as phone number</label>
-                {!same && <Field label="WhatsApp number"><input inputMode="tel" className={inputCls} value={x.whatsapp ?? ""} onChange={(e) => set({ whatsapp: e.target.value })} placeholder="0812 345 6789" /></Field>}
-                {(coming || isOn("maybe")) && <Field label={coming ? "Email, for their ticket (optional)" : "Email, for the details (optional)"}><input type="email" inputMode="email" autoCapitalize="off" className={inputCls} value={x.email ?? ""} onChange={(e) => set({ email: e.target.value })} placeholder="name@email.com" /></Field>}
-                <Field label="Their area (optional)">
-                  <div className="flex flex-wrap gap-2">
-                    {areas.map((a) => <button key={a} type="button" onClick={() => { set({ area: a }); setOtherArea(false); }} className={cx("min-h-10 rounded-full px-3.5 text-[14px] ring-1", x.area === a && !otherArea ? "bg-brand text-white ring-brand" : "bg-surface ring-line")}>{a}</button>)}
-                    <button type="button" onClick={() => { setOtherArea(true); set({ area: "" }); }} className={cx("min-h-10 rounded-full px-3.5 text-[14px] ring-1", otherArea || !areas.length ? "bg-brand-soft text-brand ring-brand/40" : "bg-surface ring-line")}>{areas.length ? "Another area" : "Type it"}</button>
-                  </div>
-                  {(otherArea || !areas.length) && <input className={cx(inputCls, "mt-2")} value={x.area ?? ""} onChange={(e) => set({ area: e.target.value })} placeholder="e.g. Ogba" autoCapitalize="words" />}
-                </Field>
-                <Field label="Gender (optional)">
-                  <div className="flex gap-2">{(["M", "F"] as const).map((g) => <button key={g} type="button" aria-pressed={x.gender === g} onClick={() => set({ gender: x.gender === g ? undefined : g })} className={cx("min-h-10 flex-1 rounded-xl text-[14px] ring-1", x.gender === g ? "bg-brand text-white ring-brand" : "bg-surface ring-line")}>{g === "M" ? "Male" : "Female"}</button>)}</div>
-                </Field>
-              </section>
-            )}
-
+            {/* 3. Only what those answers need */}
+            {(coming || isOn("maybe")) && <Field label={coming ? "Email, for their ticket (optional)" : "Email, for the details (optional)"}><input type="email" inputMode="email" autoCapitalize="off" className={inputCls} value={x.email ?? ""} onChange={(e) => set({ email: e.target.value })} placeholder="name@email.com" /></Field>}
             {coming && (
               <section className="space-y-3 rounded-2xl bg-surface p-4 ring-1 ring-line">
                 <div className="flex items-center justify-between gap-3">
@@ -474,9 +494,23 @@ function CaptureCard({ info, start, areas, onClose, onSave, onWith, onNext }: {
               </section>
             )}
 
-            {isOn("prayer") && <Field label="Prayer point (optional)"><textarea className={cx(inputCls, "min-h-20")} value={x.prayerPoint ?? ""} onChange={(e) => set({ prayerPoint: e.target.value })} placeholder="Only the prayer team sees this" /></Field>}
+            {isOn("prayer") && <Field label="Prayer point (optional)"><textarea className={cx(inputCls, "min-h-20")} value={x.prayerPoint ?? ""} onChange={(e) => set({ prayerPoint: e.target.value })} placeholder="It goes to the church's prayer team" /></Field>}
 
-            {open.length > 0 && (
+            {/* 4. The rest, then consent */}
+            <section className="space-y-3">
+                <Field label="Their area (optional)">
+                  <div className="flex flex-wrap gap-2">
+                    {areas.map((a) => <button key={a} type="button" onClick={() => { set({ area: a }); setOtherArea(false); }} className={cx("min-h-10 rounded-full px-3.5 text-[14px] ring-1", x.area === a && !otherArea ? "bg-brand text-white ring-brand" : "bg-surface ring-line")}>{a}</button>)}
+                    <button type="button" onClick={() => { setOtherArea(true); set({ area: "" }); }} className={cx("min-h-10 rounded-full px-3.5 text-[14px] ring-1", otherArea || !areas.length ? "bg-brand-soft text-brand ring-brand/40" : "bg-surface ring-line")}>{areas.length ? "Another area" : "Type it"}</button>
+                  </div>
+                  {(otherArea || !areas.length) && <input className={cx(inputCls, "mt-2")} value={x.area ?? ""} onChange={(e) => set({ area: e.target.value })} placeholder="e.g. Ogba" autoCapitalize="words" />}
+                </Field>
+                <Field label="Gender (optional)">
+                  <div className="flex gap-2">{(["M", "F"] as const).map((g) => <button key={g} type="button" aria-pressed={x.gender === g} onClick={() => set({ gender: x.gender === g ? undefined : g })} className={cx("min-h-10 flex-1 rounded-xl text-[14px] ring-1", x.gender === g ? "bg-brand text-white ring-brand" : "bg-surface ring-line")}>{g === "M" ? "Male" : "Female"}</button>)}</div>
+                </Field>
+            </section>
+
+            {(
               <label className="flex gap-3 rounded-2xl bg-surface p-4 text-[14px] leading-snug ring-1 ring-line">
                 <input type="checkbox" checked={!!x.consent} onChange={(e) => set({ consent: e.target.checked })} className="mt-0.5 size-5 shrink-0 accent-brand" />
                 <span>They agree that {info.church.name} may contact them about {ev ? ev.title : "this"} and the church.</span>
@@ -487,7 +521,7 @@ function CaptureCard({ info, start, areas, onClose, onSave, onWith, onNext }: {
             {err && <p className="mb-2 text-[14px] text-alert" role="alert">{err}</p>}
             <div className="flex gap-2">
               <Button className="py-3.5" onClick={onClose}><X size={17} /></Button>
-              <Button variant="primary" className="flex-1 py-3.5 text-[16px]" disabled={busy || !open.length} onClick={() => void save()}>{busy ? "Saving…" : coming ? "Register and save" : "Save"}</Button>
+              <Button variant="primary" className="flex-1 py-3.5 text-[16px]" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : coming ? (x.email?.trim() ? "Register and email the ticket" : "Register and save") : "Save"}</Button>
             </div>
           </footer>
         </>

@@ -70,6 +70,7 @@ export function OutreachReport({ o, onClose }: { o: Outreach; onClose: () => voi
   const rides = transportByArea(needs);
   const gone = missed(state, o);
   const cs = state.outreachContacts.filter((c) => c.outreachId === o.id);
+  const believers = cs.filter((c) => has(c, "salvation"));
   const started = !!e && Date.parse(e.start) <= Date.now();
   const tile = (n: number, label: string, tone = "") => <div className="rounded-2xl bg-page px-3 py-3"><b className={cx("num block text-[24px] leading-none", tone)}>{n}</b><span className="mt-1 block text-[12.5px] text-muted">{label}</span></div>;
   const recName = (c: OutreachContact) => { const p = state.people.find((x) => x.id === c.byId); return p ? fullName(p) : c.by?.name ?? ""; };
@@ -121,6 +122,23 @@ export function OutreachReport({ o, onClose }: { o: Outreach; onClose: () => voi
                 <p className="text-[13.5px] text-ink-soft">{needs.filter((n) => n.childcare).length} need childcare · {needs.reduce((x, n) => x + n.children, 0)} children coming · {needs.filter((n) => n.reminders).length} want reminders · {needs.filter((n) => n.other).length} asked for something else</p>
               </>
             )}
+          </Panel>
+        )}
+
+        {believers.length > 0 && (
+          <Panel title={`New believers (${believers.length})`}>
+            <p className="mb-2 text-[13.5px] text-ink-soft">They gave their life to Christ at this outreach. Each has one person from the follow-up team.</p>
+            <ul className="divide-y divide-line">{believers.map((c) => {
+              const fu = state.people.find((p) => p.id === c.assigneeId);
+              return (
+                <li key={c.id} className="flex items-center gap-3 py-2">
+                  <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px]">{c.name}</span>
+                    <span className="block truncate text-[12.5px] text-muted">{fu ? `Follow-up: ${fullName(fu)}` : "Nobody assigned yet"}{c.area ? ` · ${c.area}` : ""}</span></span>
+                  <a href={waLink(c.whatsapp ?? c.phone, `Hello ${c.firstName ?? c.name.split(" ")[0]}, it was a joy meeting you! Welcome to the family of God. ${state.church.name} would love to walk with you.`)} target="_blank" rel="noreferrer"
+                    className="flex size-10 items-center justify-center rounded-xl bg-[#25D366]/12 text-[#128c4a] ring-1 ring-[#25D366]/30" aria-label={`WhatsApp ${c.name}`}><WhatsAppIcon size={16} /></a>
+                </li>
+              );
+            })}</ul>
           </Panel>
         )}
 
