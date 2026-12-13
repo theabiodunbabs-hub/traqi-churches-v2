@@ -19,7 +19,8 @@ import { birthdayParts } from "@/lib/format";
 import { MEMBER_PARAM, REGISTER_PARAM, genderAnswer, isGenderQuestion, type MemberStatus } from "@/lib/event-join";
 import { digits } from "@/lib/format";
 import { ticketCanvas, saveCanvas, shareCanvas, type Format } from "@/lib/keepsake";
-import { daysOf, happeningNow, isRequired, isShirtSize, joinName, lagosISO, peopleOf, placeholderFor, regTypesOf, showsDropdown, themeOf } from "@/lib/events";
+import { ticketStatusText } from "@/lib/ticket-draw";
+import { whenText, daysOf, happeningNow, isRequired, isShirtSize, joinName, lagosISO, peopleOf, placeholderFor, regTypesOf, showsDropdown, themeOf } from "@/lib/events";
 import { shareLinkFor } from "@/lib/invite-link";
 import type { InviteFace } from "@/lib/invites";
 import { FaceFrame } from "./face-card";
@@ -49,10 +50,7 @@ const fmtDay = (d: string, o: Intl.DateTimeFormatOptions = { weekday: "long", da
 const t12 = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`; };
 const initials = (n: string) => n.replace(/^(pastor|pst|rev|dr|bishop|apostle|prophet|evang)\.?\s+/i, "").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
-export const whenLine = (e: ChurchEvent) => {
-  const d = daysOf(e);
-  return d.length > 1 ? `${fmtDay(d[0].date, { weekday: "short", day: "numeric", month: "short" })} to ${fmtDay(d.at(-1)!.date, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}` : fmtDay(d[0].date, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-};
+export const whenLine = whenText;
 
 export function icsFile(e: ChurchEvent, church: string, url: string) {
   const f = (iso: string) => iso.replace(/[-:]/g, "").replace(/\.\d+/, "");
@@ -1483,7 +1481,7 @@ export function Tickets({ e, church, url, tickets, status, H, onAnother, onHome,
   );
 }
 
-const ticketLabel = (st: RegTicket["status"]) => (st === "confirmed" ? "Confirmed" : st === "waitlist" ? "Waiting list" : st === "pending" ? "Waiting for approval" : "Registered");
+const ticketLabel = (st: RegTicket["status"]) => ticketStatusText(st);
 
 /** One ticket: name, QR code for the door, and Image / PDF / Send. Used on the event page and on Home. */
 export function TicketCard({ e, church, url, t }: { e: ChurchEvent; church: ChurchInfo; url: string; t: RegTicket }) {
@@ -1491,7 +1489,7 @@ export function TicketCard({ e, church, url, t }: { e: ChurchEvent; church: Chur
   // The ticket takes its category's colour, else the event page's button colour
   const cat = e.categories?.find((c) => c.id === t.category);
   const color = categoryColor(cat, e, church.profile?.color);
-  const info = () => ({ event: e.title, when: whenLine(e), venue: e.mode === "virtual" ? "Online" : e.venue, name: t.name, code: t.ticket, status: ticketLabel(t.status), church: { name: church.name, logo: church.profile?.logo, color } });
+  const info = () => ({ event: e.title, when: whenLine(e), venue: e.mode === "virtual" ? "Online" : e.venue, name: t.name, code: t.ticket, status: ticketLabel(t.status), label: cat?.name, church: { name: church.name, logo: church.profile?.logo, color } });
   const save = async (f: Format) => { setBusy(f); try { await saveCanvas(await ticketCanvas(info()), `${e.title} ticket ${t.name}`, f); } finally { setBusy(""); } };
   const share = async () => {
     setBusy("share");

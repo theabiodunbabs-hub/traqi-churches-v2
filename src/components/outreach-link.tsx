@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronLeft, CloudOff, HandHeart, Megaphone, Minus, Phone, Plus, Share2, Ticket, UserPlus, Users, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { LIVE, supabase } from "@/lib/supabase";
-import { offlineError, outreachCaptureLive, outreachJoinLive, outreachMineLive, outreachOpenLive, sendTicketEmail, type MinePerson, type OutreachInfo } from "@/lib/live";
+import { offlineError, outreachCaptureLive, outreachJoinLive, outreachMineLive, outreachOpenLive, sendTicketEmail, ticketLinkLive, type MinePerson, type OutreachInfo } from "@/lib/live";
 import { OPEN_TO, capture, checkEntry, detailsText, linkOpen, shortTitle, ticketText, waLink, type CaptureResult, type Entry } from "@/lib/outreach";
 import { contactPool, knownAs } from "./outreach";
 import { WhatsAppIcon } from "./care";
@@ -93,7 +93,9 @@ export function OutreachLink({ church, event, slug }: { church: string; event?: 
       const r = await outreachCaptureLive(s.token, x as unknown as Record<string, unknown>);
       if (r.kind === "saved" && !r.again && info?.event?.slug) {
         if (r.ticket && r.email && !r.already) void sendTicketEmail({ church, event: info.event.slug, ticket: r.ticket });
-        else if (!r.ticket && r.email && (x.openTo as string[]).includes("maybe")) void sendTicketEmail({ contact: x.id });
+        // The ticket's own link for the WhatsApp message: WhatsApp shows the ticket itself as the preview
+        if (r.ticket) { const link = await ticketLinkLive({ church, event: info.event.slug, ticket: r.ticket }); if (link) (r as { link?: string }).link = link; }
+        if (!r.ticket && r.email && (x.openTo as string[]).includes("maybe")) void sendTicketEmail({ contact: x.id });
       }
       return r as CaptureResult;
     }
@@ -104,6 +106,7 @@ export function OutreachLink({ church, event, slug }: { church: string; event?: 
     if (w.prev) put("outreachContacts", w.prev, `added more for ${w.prev.name}`);
     if (w.registration) putMany("registrations", [w.registration], `${w.registration.name} registered at ${o.name}`);
     if (w.contact) put("outreachContacts", w.contact, `${s.name} met ${w.contact.name} at ${o.name}`);
+    if (w.result.kind === "saved" && w.result.ticket && info?.event?.slug) w.result.link = `${location.origin}/${church}/${info.event.slug}/ticket/${w.result.ticket}?k=demo`;
     return w.result;
   }, [church, demoOutreach, info?.event?.slug, newId, put, putMany, state]);
 
@@ -357,7 +360,7 @@ function CaptureCard({ info, start, areas, onClose, onSave, onWith, onNext }: {
             <><p className="mt-4 font-display text-[22px] font-semibold">{saved.already ? `${first} was already registered` : `${first} is registered`}</p>
               <div className="mx-auto mt-4 w-fit rounded-2xl border-2 border-dashed border-brand/40 bg-brand-soft px-6 py-3"><p className="text-[12px] font-medium uppercase tracking-wider text-muted">Ticket</p><p className="num font-display text-[26px] font-bold tracking-wider text-brand">{saved.ticket}</p></div>
               <p className="mt-3 text-[14.5px] text-ink-soft">{saved.email && !saved.already ? `The ticket is on its way to ${saved.email}.` : "Send the ticket to their WhatsApp so they have it."}</p>
-              {ev && <a href={waLink(saved.whatsapp, ticketText(saved.name, { title: ev.title, start: ev.start ?? "", venue: ev.venue }, saved.ticket, evLink, info.church.name))} target="_blank" rel="noreferrer"
+              {ev && <a href={waLink(saved.whatsapp, ticketText(saved.name, { title: ev.title, start: ev.start ?? "", venue: ev.venue }, saved.ticket, saved.link || evLink, info.church.name))} target="_blank" rel="noreferrer"
                 className="mx-auto mt-4 flex min-h-12 max-w-xs items-center justify-center gap-2 rounded-2xl bg-[#25D366] px-5 font-semibold text-white"><WhatsAppIcon size={18} /> Send ticket on WhatsApp</a>}</>
           ) : (
             <><p className="mt-4 font-display text-[22px] font-semibold">{saved?.again ? `${first} was already on the list` : `${first} is on the list`}</p>

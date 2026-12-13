@@ -725,3 +725,10 @@ export async function outreachMineLive(token: string) {
 export async function sendTicketEmail(x: { church: string; event: string; ticket: string } | { contact: string }) {
   await fetch("/api/tickets/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(x) }).catch(() => {});
 }
+/** A new ticket's own link (it opens the same ticket card as the event page), for the WhatsApp message. */
+export async function ticketLinkLive(x: { church: string; event: string; ticket: string }): Promise<string | undefined> {
+  try {
+    const r = await fetch("/api/tickets/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...x, linkOnly: true }) });
+    return ((await r.json()) as { link?: string }).link;
+  } catch { return undefined; }
+}

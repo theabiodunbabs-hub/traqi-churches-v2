@@ -28,7 +28,7 @@ export type Entry = {
 };
 export type CaptureResult =
   | { kind: "counted" }
-  | { kind: "saved"; name: string; ticket?: string; status?: Registration["status"]; already?: boolean; again?: boolean; email?: string; phone: string; whatsapp: string };
+  | { kind: "saved"; name: string; ticket?: string; status?: Registration["status"]; already?: boolean; again?: boolean; email?: string; phone: string; whatsapp: string; link?: string };
 
 export const EMAIL_OK = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/;
 const digits = (s?: string) => (s ?? "").replace(/\D/g, "");
@@ -226,6 +226,6 @@ export function remindTomorrow(s: SeedState, meId: string, now = Date.now()) {
 
 export const waLink = (phone: string, text: string) => `https://wa.me/${phone.replace(/\D/g, "").replace(/^0/, "234")}?text=${encodeURIComponent(text)}`;
 export const ticketText = (name: string, e: Pick<ChurchEvent, "title" | "start" | "venue">, ticket: string, link: string, church: string) =>
-  `Hello ${name.split(" ")[0]}, you're registered for ${e.title}! Your ticket: ${ticket}. ${new Date(e.start).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Lagos" })}${e.venue ? `, ${e.venue}` : ""}. Details: ${link}\n\n${church}`;
+  `Hello ${name.split(" ")[0]}, you're registered for ${e.title}! ${new Date(e.start).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Lagos" })}${e.venue ? `, ${e.venue}` : ""}.\n\nYour ticket (${ticket}), to show at the door:\n${link}\n\n${church}`;
 export const detailsText = (name: string, e: Pick<ChurchEvent, "title" | "start" | "venue">, link: string, church: string) =>
   `Hello ${name.split(" ")[0]}, lovely to meet you! Here are the details for ${e.title}: ${new Date(e.start).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Lagos" })}${e.venue ? `, ${e.venue}` : ""}. Register here: ${link}\n\n${church}`;

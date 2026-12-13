@@ -169,3 +169,10 @@ export function ticketCode(e: Pick<ChurchEvent, "slug">) {
 }
 
 export { hm as timeHM, dateOf };
+
+const dayText = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { ...o, timeZone: "UTC" });
+/** The date line on a ticket and the event page: one day in full, or the first to the last day. */
+export const whenText = (e: ChurchEvent) => {
+  const d = daysOf(e);
+  return d.length > 1 ? `${dayText(d[0].date, { weekday: "short", day: "numeric", month: "short" })} to ${dayText(d.at(-1)!.date, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}` : dayText(d[0].date, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+};

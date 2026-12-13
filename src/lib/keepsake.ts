@@ -4,6 +4,7 @@
  */
 import QRCode from "qrcode";
 import { savePicture } from "./share";
+import { TICKET_H, TICKET_QR, TICKET_W, drawTicket, type TicketInfo } from "./ticket-draw";
 
 export type Format = "png" | "jpeg" | "pdf";
 
@@ -31,50 +32,17 @@ async function logoOrInitials(ctx: CanvasRenderingContext2D, x: number, y: numbe
 }
 
 /* ---------------- Ticket ---------------- */
-export type TicketInfo = { event: string; when: string; venue?: string; name: string; code: string; status: string; church: { name: string; logo?: string; color: string } };
+export type { TicketInfo } from "./ticket-draw";
 
-/** A classic admission ticket: event on the left, a tear line, and the QR stub on the right. */
+/** The ticket picture in the browser: the same drawing the server uses for emails and WhatsApp. */
 export async function ticketCanvas(t: TicketInfo): Promise<HTMLCanvasElement> {
   await document.fonts?.ready;
-  const W = 1600, H = 700, stub = 470;
-  const c = document.createElement("canvas"); c.width = W; c.height = H;
-  const ctx = c.getContext("2d")!;
-  ctx.fillStyle = "#f4f3f8"; ctx.fillRect(0, 0, W, H);
-  // Card with notches at the tear line
-  ctx.save();
-  rounded(ctx, 30, 30, W - 60, H - 60, 44); ctx.clip();
-  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
-  const g = ctx.createLinearGradient(30, 30, W - stub, H);
-  g.addColorStop(0, t.church.color); g.addColorStop(1, "#151226");
-  ctx.fillStyle = g; ctx.fillRect(30, 30, W - stub - 30, H - 60);
-  ctx.restore();
-  ctx.fillStyle = "#f4f3f8";
-  ctx.beginPath(); ctx.arc(W - stub, 30, 34, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(W - stub, H - 30, 34, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = "#c9c6d9"; ctx.lineWidth = 4; ctx.setLineDash([14, 14]);
-  ctx.beginPath(); ctx.moveTo(W - stub, 80); ctx.lineTo(W - stub, H - 80); ctx.stroke(); ctx.setLineDash([]);
-
-  // Left: church, event, when, where, name
-  const L = 100, maxW = W - stub - L - 70;
-  await logoOrInitials(ctx, L, 90, 76, t.church, true);
-  ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.font = `600 26px ${SANS}`; ctx.fillText(t.church.name.toUpperCase(), L + 100, 140);
-  ctx.fillStyle = "#fff";
-  fit(ctx, t.event, 700, maxW, 70, DISPLAY); ctx.fillText(t.event, L, 260);
-  ctx.font = `500 32px ${SANS}`; ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.fillText(t.when, L, 320);
-  if (t.venue) { fit(ctx, t.venue, 400, maxW, 28, SANS); ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.fillText(t.venue, L, 366); }
-  ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.font = `600 22px ${SANS}`; ctx.fillText("ADMIT ONE", L, 500);
-  ctx.fillStyle = "#fff"; fit(ctx, t.name || "Guest", 700, maxW, 52, DISPLAY); ctx.fillText(t.name || "Guest", L, 560);
-
-  // Right stub: QR, code, status
+  const c = document.createElement("canvas"); c.width = TICKET_W; c.height = TICKET_H;
   const qr = document.createElement("canvas");
-  await QRCode.toCanvas(qr, t.code, { width: 300, margin: 1, color: { dark: "#151226", light: "#ffffff" } });
-  const sx = W - stub + (stub - 30 - 300) / 2;
-  ctx.drawImage(qr, sx, 120);
-  ctx.textAlign = "center"; ctx.fillStyle = "#151226";
-  ctx.font = `700 40px ${SANS}`; ctx.fillText(t.code, sx + 150, 482);
-  ctx.fillStyle = "#6b6885"; ctx.font = `500 24px ${SANS}`; ctx.fillText(t.status, sx + 150, 524);
-  ctx.fillStyle = "#9a97b0"; ctx.font = `500 20px ${SANS}`; ctx.fillText("Show this at the door", sx + 150, 600);
-  ctx.textAlign = "left";
+  await QRCode.toCanvas(qr, t.code, { width: TICKET_QR, margin: 1, color: { dark: "#151226", light: "#ffffff" } });
+  let logo: HTMLImageElement | null = null;
+  if (t.church.logo) { try { logo = await load(t.church.logo); } catch { logo = null; } }
+  drawTicket(c.getContext("2d")!, t, qr, logo);
   return c;
 }
 
