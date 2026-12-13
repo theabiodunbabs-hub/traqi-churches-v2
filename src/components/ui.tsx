@@ -233,14 +233,19 @@ export function Tabs<T extends string>({ value, onChange, items, className }: { 
   const measure = () => { const b = box.current; if (b) setEdge({ l: b.scrollLeft > 2, r: b.scrollLeft + b.clientWidth < b.scrollWidth - 2 }); };
   useEffect(() => {
     const b = box.current; if (!b) return;
-    b.querySelector<HTMLElement>("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    // Bring the chosen tab fully into view, clear of the fades at the edges (scrollIntoView left it under the fade)
+    const t = b.querySelector<HTMLElement>("[aria-selected=true]");
+    if (t) {
+      const pad = 44, from = t.offsetLeft - pad, to = t.offsetLeft + t.offsetWidth + pad - b.clientWidth;
+      if (b.scrollLeft > from) b.scrollLeft = Math.max(0, from); else if (b.scrollLeft < to) b.scrollLeft = to;
+    }
     measure();
     const ro = new ResizeObserver(measure); ro.observe(b);
     return () => ro.disconnect();
   }, [value, items.length]);
   const fade = edge.l && edge.r ? "linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent)" : edge.r ? "linear-gradient(90deg, #000 calc(100% - 36px), transparent)" : edge.l ? "linear-gradient(90deg, transparent, #000 36px)" : undefined;
   return (
-    <div ref={box} role="tablist" onScroll={measure} style={{ maskImage: fade, WebkitMaskImage: fade }} className={cx("inline-flex max-w-full gap-1 overflow-x-auto rounded-2xl bg-surface p-1 ring-1 ring-line scrollbar-none", className)}>
+    <div ref={box} role="tablist" onScroll={measure} style={{ maskImage: fade, WebkitMaskImage: fade }} className={cx("relative inline-flex max-w-full gap-1 overflow-x-auto rounded-2xl bg-surface p-1 ring-1 ring-line scrollbar-none", className)}>
       {items.map((i) => (
         <button type="button" key={i.key} role="tab" aria-selected={value === i.key} onClick={() => onChange(i.key)}
           className={cx("flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm transition", value === i.key ? "bg-deep font-medium text-white shadow-sm" : "text-ink-soft hover:bg-page hover:text-ink")}>

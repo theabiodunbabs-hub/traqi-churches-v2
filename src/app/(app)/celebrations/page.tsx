@@ -62,12 +62,20 @@ function Week({ list }: { list: (Celebration & { inDays: number })[] }) {
   return (
     <>
       <div className="card overflow-hidden"><ul className="divide-y divide-line">{list.map((c) => { const need = needsPhoto(state, c); const req = state.cardRequests.find((r) => r.key === c.key && r.occasion === c.occasion && r.year === c.year); const who = askWho(state, c); return (
-        <li key={recordId(c)} className="flex flex-wrap items-center gap-3 px-4 py-3">
-          <div className="w-14 shrink-0 text-center"><p className="font-display text-[20px] font-semibold leading-none">{new Date(`${c.date}T12:00:00Z`).getUTCDate()}</p><p className="text-[12px] text-muted">{shortDate(c.date).split(" ")[1]}</p></div>
-          <div className="min-w-0 flex-1"><b className="block truncate text-[15px]">{namesOf(c)}</b><span className="text-[13px] text-ink-soft">{OCCASION[c.occasion].one}{c.n ? ` · ${c.n}` : ""}{c.milestone ? " · milestone" : ""}</span></div>
-          {need ? <Badge tone="glow">{req?.status === "open" ? "Asked for a photo" : "Needs a photo"}</Badge> : <Badge tone="good">Photo ready</Badge>}
-          {need && <Button onClick={() => ask(c)}><Send size={15} /> {req ? "Ask again" : `Ask ${who[0]?.firstName ?? ""}`}</Button>}
-          <Button onClick={() => setPhoto(c)}><Camera size={15} /> Upload</Button>
+        <li key={recordId(c)} className="flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
+          {/* Date, name and occasion always get the full width on a phone; the buttons go underneath */}
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="w-12 shrink-0 text-center"><p className="font-display text-[20px] font-semibold leading-none">{new Date(`${c.date}T12:00:00Z`).getUTCDate()}</p><p className="text-[12px] text-muted">{shortDate(c.date).split(" ")[1]}</p></div>
+            <div className="min-w-0 flex-1">
+              <b className="block text-[15px] leading-snug [overflow-wrap:anywhere]">{namesOf(c)}</b>
+              <span className="text-[13px] text-ink-soft">{OCCASION[c.occasion].one}{c.n ? ` · ${c.n}` : ""}{c.milestone ? " · milestone" : ""}</span>
+            </div>
+            {need ? <Badge tone="glow">{req?.status === "open" ? "Asked for a photo" : "Needs a photo"}</Badge> : <Badge tone="good">Photo ready</Badge>}
+          </div>
+          <div className="flex flex-wrap gap-2 min-[420px]:pl-[60px] sm:pl-0">
+            {need && <Button onClick={() => ask(c)}><Send size={15} /> {req ? "Ask again" : `Ask ${who[0]?.firstName ?? ""}`}</Button>}
+            <Button onClick={() => setPhoto(c)}><Camera size={15} /> Upload</Button>
+          </div>
         </li>); })}</ul></div>
       <p className="mt-2 text-[12.5px] text-muted">Traqi reminds each person (a parent for a child, both spouses for an anniversary) 7 days before, and again 3 days before. “Ask” sends them a link that works without logging in.</p>
       {photo && <PhotoCrop onClose={() => setPhoto(null)} onDone={async (b) => { await savePhoto(photo, b, "staff"); setPhoto(null); }} />}
