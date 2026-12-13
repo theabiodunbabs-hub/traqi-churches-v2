@@ -19,6 +19,12 @@ describe("round 17: one ticket picture everywhere", () => {
     expect(png.readUInt32BE(20)).toBe(700);
     if (process.env.TICKET_OUT) writeFileSync(process.env.TICKET_OUT, png);
   });
+  it("is small enough as a JPEG for WhatsApp to preview it (under 300 KB)", async () => {
+    const jpg = await ticketPng(row(), "jpeg");
+    expect(jpg[0]).toBe(0xff); expect(jpg[1]).toBe(0xd8);
+    expect(jpg.length).toBeLessThan(300_000);
+    if (process.env.TICKET_OUT) writeFileSync(process.env.TICKET_OUT.replace(".png", ".jpg"), jpg);
+  });
   it("puts the ticket picture and its own link in the email, with the code in text", () => {
     const m = ticketEmail({ name: "Heirs Church", slug: "heirs", color: "#7c3aed" }, "https://traqi.church",
       { title: "Charisma Conference 2026", start: "2026-12-20T09:00:00+01:00", slug: "charisma26" } as never, "Adéọlá", "CH26-00125",

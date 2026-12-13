@@ -225,7 +225,8 @@ export function remindTomorrow(s: SeedState, meId: string, now = Date.now()) {
 }
 
 export const waLink = (phone: string, text: string) => `https://wa.me/${phone.replace(/\D/g, "").replace(/^0/, "234")}?text=${encodeURIComponent(text)}`;
+/** The WhatsApp ticket: a short confirmation and the ticket's own link, which WhatsApp shows as the ticket itself. */
 export const ticketText = (name: string, e: Pick<ChurchEvent, "title" | "start" | "venue">, ticket: string, link: string, church: string) =>
-  `Hello ${name.split(" ")[0]}, you're registered for ${e.title}! ${new Date(e.start).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Lagos" })}${e.venue ? `, ${e.venue}` : ""}.\n\nYour ticket (${ticket}), to show at the door:\n${link}\n\n${church}`;
+  `Hello ${name.split(" ")[0]}, you're registered for ${e.title}! 🎉\n\nHere's your ticket (${ticket}). Show it at the door:\n${link}\n\n${church}`;
 export const detailsText = (name: string, e: Pick<ChurchEvent, "title" | "start" | "venue">, link: string, church: string) =>
   `Hello ${name.split(" ")[0]}, lovely to meet you! Here are the details for ${e.title}: ${new Date(e.start).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Lagos" })}${e.venue ? `, ${e.venue}` : ""}. Register here: ${link}\n\n${church}`;

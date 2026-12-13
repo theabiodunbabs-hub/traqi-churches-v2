@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { TicketView } from "@/components/ticket-view";
 import { publicEvent } from "@/lib/server-public";
-import { ticketImageUrl } from "@/lib/ticket-key";
+import { ticketImageUrl, ticketKey } from "@/lib/ticket-key";
 import { appUrl } from "@/lib/email/server";
 
 type P = { params: Promise<{ church: string; event: string; code: string }>; searchParams: Promise<{ k?: string }> };
@@ -13,7 +13,8 @@ export async function generateMetadata({ params, searchParams }: P): Promise<Met
   const title = d?.event ? `Your ticket for ${d.event.title}` : "Your ticket";
   const description = d?.church ? `${decodeURIComponent(code).toUpperCase()} · ${d.church.name}. Show it at the door.` : "Show it at the door.";
   let image: string | undefined;
-  try { if (k) image = ticketImageUrl(appUrl(), church, event, decodeURIComponent(code)); } catch { image = undefined; }
+  // Only with the ticket's own key: a guessed ticket number shows nothing
+  try { const t = decodeURIComponent(code); if (k && k === ticketKey(church, t)) image = ticketImageUrl(appUrl(), church, event, t); } catch { image = undefined; }
   return {
     title, description, robots: { index: false, follow: false },
     openGraph: { title, description, type: "website", ...(image ? { images: [{ url: image, width: 1600, height: 700, alt: title }] } : {}) },

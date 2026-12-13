@@ -16,6 +16,7 @@ export async function GET(req: Request) {
   try { const want = Buffer.from(ticketKey(church, ticket)), got = Buffer.from(k); if (want.length !== got.length || !timingSafeEqual(want, got)) return nope(); } catch { return nope(); }
   const t = await findTicket(admin(), church, event, ticket);
   if (!t) return nope();
-  const png = await ticketPng(t);
-  return new Response(new Uint8Array(png), { headers: { "Content-Type": "image/png", "Cache-Control": "private, max-age=300" } });
+  const jpeg = q.get("f") !== "png";
+  const pic = await ticketPng(t, jpeg ? "jpeg" : "png");
+  return new Response(new Uint8Array(pic), { headers: { "Content-Type": jpeg ? "image/jpeg" : "image/png", "Cache-Control": "public, max-age=600" } });
 }

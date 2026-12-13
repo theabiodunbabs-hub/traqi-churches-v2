@@ -16,7 +16,7 @@ function useFonts() {
 }
 
 /** The ticket picture on the server (PNG), the same drawing as the Image button on the event page. */
-export async function ticketPng(t: TicketRow): Promise<Buffer> {
+export async function ticketPng(t: TicketRow, format: "png" | "jpeg" = "png"): Promise<Buffer> {
   useFonts();
   const p = t.profile as { color?: string; logo?: string };
   const cat = t.event.categories?.find((c) => c.id === t.category);
@@ -29,5 +29,6 @@ export async function ticketPng(t: TicketRow): Promise<Buffer> {
     { event: t.event.title, when: whenText(t.event), venue: t.event.mode === "virtual" ? "Online" : t.event.venue, name: t.name, code: t.ticket,
       status: ticketStatusText(t.status), label: cat?.name, church: { name: t.churchName, logo: p.logo, color } },
     qr as unknown as CanvasImageSource, logo as unknown as CanvasImageSource | null);
-  return c.encode("png");
+  // JPEG for links and emails: WhatsApp only previews pictures under about 300 KB
+  return format === "jpeg" ? c.encode("jpeg", 82) : c.encode("png");
 }
