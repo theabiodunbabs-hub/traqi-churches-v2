@@ -9,6 +9,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronLeft, CloudOff, HandHeart, Megaphone, Minus, Phone, Plus, Share2, Ticket, UserPlus, Users, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { LIVE, supabase } from "@/lib/supabase";
+import { ticketCanvas } from "@/lib/keepsake";
+import { ticketStatusText } from "@/lib/ticket-draw";
+import { whenText } from "@/lib/events";
+import { categoryColor } from "@/lib/event-page";
 import { offlineError, outreachCaptureLive, outreachJoinLive, outreachMineLive, outreachOpenLive, sendTicketEmail, ticketLinkLive, type MinePerson, type OutreachInfo } from "@/lib/live";
 import { OPEN_TO, capture, checkEntry, detailsText, linkOpen, shortTitle, ticketText, waLink, type CaptureResult, type Entry } from "@/lib/outreach";
 import { contactPool, knownAs } from "./outreach";
@@ -250,6 +254,39 @@ function mergeAreas(set: string[], typed: string[]) {
   return out.slice(0, 10);
 }
 
+/**
+ * The ticket the person was given, exactly as they get it by email and WhatsApp (the same picture as the
+ * event page's ticket). Live it comes from the server with the ticket's key; in the demo it's drawn here.
+ */
+function TicketPicture({ link, code }: { link?: string; code: string }) {
+  const { state } = useStore();
+  const [src, setSrc] = useState<string>("");
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!link) return;
+    const u = new URL(link, location.origin);
+    const [, church, event, , t] = u.pathname.split("/");
+    const k = u.searchParams.get("k") ?? "";
+    if (k !== "demo") { setSrc(`/api/tickets/image?church=${encodeURIComponent(church)}&event=${encodeURIComponent(event)}&t=${encodeURIComponent(decodeURIComponent(t))}&k=${encodeURIComponent(k)}`); return; }
+    // Demo: draw it with the same drawing the server uses
+    const e = state.events.find((x) => x.slug === event);
+    const r = e && state.registrations.find((x) => x.eventId === e.id && x.ticket === code);
+    if (!e || !r) return;
+    const cat = e.categories?.find((c) => c.id === r.category);
+    void ticketCanvas({ event: e.title, when: whenText(e), venue: e.mode === "virtual" ? "Online" : e.venue, name: r.name, code, status: ticketStatusText(r.status), label: cat?.name,
+      church: { name: state.church.name, logo: state.church.profile?.logo, color: categoryColor(cat, e, state.church.profile?.color ?? "#4f46e5") } })
+      .then((c) => setSrc(c.toDataURL("image/jpeg", 0.85))).catch(() => setFailed(true));
+  }, [link, code, state]);
+  if (!src || failed) {
+    return <div className="mx-auto mt-4 w-fit rounded-2xl border-2 border-dashed border-brand/40 bg-brand-soft px-6 py-3"><p className="text-[12px] font-medium uppercase tracking-wider text-muted">Ticket</p><p className="num font-display text-[26px] font-bold tracking-wider text-brand">{code}</p></div>;
+  }
+  return (
+    <a href={link} target="_blank" rel="noreferrer" className="mx-auto mt-4 block max-w-md">
+      <img src={src} alt={`Ticket ${code}`} width={1600} height={700} className="h-auto w-full rounded-2xl shadow-lg" onError={() => setFailed(true)} />
+    </a>
+  );
+}
+
 function Shell({ church, logo, children }: { church: string; logo?: string; children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-page">
@@ -358,7 +395,7 @@ function CaptureCard({ info, start, areas, onClose, onSave, onWith, onNext }: {
               <p className="mt-1 text-[15px] text-ink-soft">No signal right now. It sends by itself when the signal is back{coming ? ", with the ticket" : ""}.</p></>
           ) : saved?.ticket ? (
             <><p className="mt-4 font-display text-[22px] font-semibold">{saved.already ? `${first} was already registered` : `${first} is registered`}</p>
-              <div className="mx-auto mt-4 w-fit rounded-2xl border-2 border-dashed border-brand/40 bg-brand-soft px-6 py-3"><p className="text-[12px] font-medium uppercase tracking-wider text-muted">Ticket</p><p className="num font-display text-[26px] font-bold tracking-wider text-brand">{saved.ticket}</p></div>
+              <TicketPicture link={saved.link} code={saved.ticket} />
               <p className="mt-3 text-[14.5px] text-ink-soft">{saved.email && !saved.already ? `The ticket is on its way to ${saved.email}.` : "Send the ticket to their WhatsApp so they have it."}</p>
               {ev && <a href={waLink(saved.whatsapp, ticketText(saved.name, { title: ev.title, start: ev.start ?? "", venue: ev.venue }, saved.ticket, saved.link || evLink, info.church.name))} target="_blank" rel="noreferrer"
                 className="mx-auto mt-4 flex min-h-12 max-w-xs items-center justify-center gap-2 rounded-2xl bg-[#25D366] px-5 font-semibold text-white"><WhatsAppIcon size={18} /> Send ticket on WhatsApp</a>}</>
