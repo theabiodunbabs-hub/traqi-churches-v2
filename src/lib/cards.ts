@@ -259,3 +259,6 @@ export function paletteFrom(color?: string): Palette {
   return { main, deep: toHex(deep), deeper: toHex(deeper), soft: toHex(soft), tint: toHex(tint), onMain: contrast(main, "#ffffff") >= 3 ? "#ffffff" : "#1a1530", gold: "#d9b35b", ink: "#1a1530",
     mist: toHex(mist), mistDeep: toHex(mistDeep), pop: toHex(pop) };
 }
+
+/** A photo link's code: 24 characters (the database refuses anything under 20 as too easy to guess). */
+export const photoToken = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 56]).join("");

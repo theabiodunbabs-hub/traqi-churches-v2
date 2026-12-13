@@ -13,6 +13,7 @@ import { fullName, shortDate, waLink } from "@/lib/format";
 import {
   DESIGN_NAME, OCCASION, SCRIPTURE, anniversaryName, askWho, cardState, defaultMessage, cardColourOf, designFor, designOf, designsOffered, isOut, namesOf, needsPhoto, occasionsOf, paletteFrom, pickedDesign,
   photoFor, prefsOf, publicOk, recordId, recordOf, runsCards, showsAge, signOffOf, upcoming as upcomingFor, type CardState, type Celebration,
+  photoToken,
 } from "@/lib/cards";
 import type { SeedState } from "@/lib/seed";
 import type { CardDesign, CardOccasion, CardPhoto, CelebrationCard, PhotoFit } from "@/lib/types";
@@ -37,7 +38,6 @@ export const STATE_LABEL: Record<CardState, { label: string; tone: "neutral" | "
   held: { label: "Held back", tone: "alert" }, waiting: { label: "Waiting for approval", tone: "glow" }, scheduled: { label: "Goes out automatically", tone: "brand" },
   approved: { label: "Approved", tone: "good" }, sent: { label: "Sent", tone: "good" }, shared: { label: "Shared", tone: "good" },
 };
-const token = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 56]).join("");
 const fileName = (c: Celebration) => `${namesOf(c).replace(/[^a-z0-9]+/gi, "-")}-${OCCASION[c.occasion].heading[1].replace(/\s+/g, "-")}`.toLowerCase();
 
 // ---------------------------------------------------------------- Photos
@@ -103,7 +103,7 @@ export function useAskForPhoto() {
   return (c: Celebration) => {
     if (!me) return;
     const existing = state.cardRequests.find((r) => r.key === c.key && r.occasion === c.occasion && r.year === c.year && r.status === "open");
-    const t = existing?.token ?? token();
+    const t = existing?.token ?? photoToken();
     const who = askWho(state, c);
     if (!existing) put("cardRequests", { id: newId("rq"), token: t, key: c.key, occasion: c.occasion, date: c.date, year: c.year, askedIds: who.map((p) => p.id), status: "open", at: new Date().toISOString(), byId: me.id }, `asked for a photo for ${namesOf(c)}'s card`);
     const link = `${SITE}/card-photo/${t}`;

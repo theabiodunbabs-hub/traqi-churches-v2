@@ -169,3 +169,10 @@ describe("round 17: areas typed by workers", () => {
     expect(st.areas.some((a) => a.name === "Area not given")).toBe(true);
   });
 });
+
+describe("celebration photo links", () => {
+  it("are long enough for the database (it refuses codes under 20 characters)", async () => {
+    const { photoToken: token } = await import("@/lib/cards");
+    for (let i = 0; i < 20; i++) expect(token().length).toBeGreaterThanOrEqual(20);
+  });
+});
