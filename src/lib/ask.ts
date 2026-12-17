@@ -60,7 +60,7 @@ export const INTENTS: Intent[] = [
 
 const rank = (p: Person) => (p.isLeader || kindOf(p.stage) === "leader" ? 2 : kindOf(p.stage) === "worker" ? 1 : 0);
 
-function lev(a: string, b: string) {
+export function lev(a: string, b: string) {
   if (Math.abs(a.length - b.length) > 2) return 9;
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
   for (let j = 1; j <= b.length; j++) d[0][j] = j;

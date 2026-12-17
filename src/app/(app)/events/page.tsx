@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CalendarDays, Plus, UserPlus, Users, X } from "lucide-react";
 import { PeopleAdder } from "@/components/people-adder";
 import { useRouter } from "next/navigation";
@@ -24,6 +24,8 @@ export default function Events() {
   const router = useRouter();
   const [tab, setTab] = useState<"upcoming" | "drafts" | "past">("upcoming");
   const [making, setMaking] = useState(false);
+  // Search ("create an event") opens the form straight away
+  useEffect(() => { if (new URLSearchParams(location.search).has("new")) setMaking(true); }, []);
   if (!access || !me) return null;
   const creator = canCreateEvents(access);
   const coOrg = (e: ChurchEvent) => e.coOrganisers.some((c) => c.status === "approved" && access.leads.has(c.groupId));

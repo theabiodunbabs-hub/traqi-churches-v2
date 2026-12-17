@@ -33,6 +33,9 @@ export function MessageComposer() {
   const params = typeof window !== "undefined" ? new URLSearchParams(location.search) : null;
   const ev = state.events.find((e) => e.id === params?.get("event"));
   const toId = params?.get("tab") !== "inbox" ? params?.get("to") : null;
+  // From search: "message choir" picks that group; "message everyone" the whole church (for those who may)
+  const toGroup = state.groups.find((g) => g.id === params?.get("group") && (canAll || access?.leads.has(g.id)));
+  const toAll = canAll && params?.get("all") === "1";
   // Each design starts the message with a greeting and a sign-off; all of it can be changed
   const starterFor = (design: EmailDesign, eventId?: string) => {
     const e = state.events.find((x) => x.id === eventId);
@@ -42,7 +45,7 @@ export function MessageComposer() {
   const [a, setA] = useState<Draft>(() => ({
     title: ev ? ev.title : "", body: designStarter(first, starterFor(first, ev?.id)),
     // Chosen people or email addresses first, so nothing goes to the whole church by default
-    audience: canAll ? { type: "people", ids: toId ? [toId] : [] } : { type: "group", id: myGroups[0]?.id },
+    audience: toGroup ? { type: "group", id: toGroup.id } : toAll ? { type: "all" } : canAll ? { type: "people", ids: toId ? [toId] : [] } : { type: "group", id: myGroups[0]?.id },
     channels: toId ? ["email", "app"] : ["app", "email"], template: ev ? "event" : toId ? "note" : "bulletin", eventId: ev?.id,
   }));
   const [emailsText, setEmailsText] = useState("");

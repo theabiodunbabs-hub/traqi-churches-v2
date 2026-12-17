@@ -3,7 +3,7 @@
 import { copyText } from "@/lib/share";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BarChart3, Copy, Megaphone, Pause, Pencil, Phone, Play, Plus, QrCode, Ticket } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { Avatar, Badge, Button, Empty, Field, PageHeader, Sheet, Tabs, cx, inputCls, toast } from "@/components/ui";
@@ -28,6 +28,13 @@ export default function OutreachPage() {
   const [making, setMaking] = useState(false);
   const [sharing, setSharing] = useState<Outreach | null>(null);
   const [editing, setEditing] = useState<Outreach | null>(null);
+  // Search opens the form ("new outreach") or an outreach's link sheet ("outreach link")
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    if (q.has("new")) setMaking(true);
+    const id = q.get("link"); const o = id ? state.outreaches.find((x) => x.id === id) : undefined;
+    if (o) setSharing(o);
+  }, [state.outreaches]);
   const [report, setReport] = useState<Outreach | null>(null);
   const [assigning, setAssigning] = useState<OutreachContact | null>(null);
   if (!access || !me) return null;

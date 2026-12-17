@@ -26,7 +26,7 @@ export default function Messages() {
     const q = new URLSearchParams(location.search);
     const t = q.get("tab") as MsgTab | null;
     if (t && ["celebrate", "announce", "inbox", "settings"].includes(t)) setTab(t);
-    else if (q.get("event") || q.get("to")) setTab("announce");
+    else if (q.get("event") || q.get("to") || q.get("group") || q.get("all")) setTab("announce");
     // The message icon beside the bell, tapped while already here
     const f = () => setTab("inbox");
     window.addEventListener("traqi:inbox", f);

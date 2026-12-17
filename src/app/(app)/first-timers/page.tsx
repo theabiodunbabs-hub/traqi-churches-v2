@@ -22,7 +22,8 @@ export default function FirstTimers() {
   const [adding, setAdding] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const [over, setOver] = useState<ColKey | null>(null);
-  const [mine, setMine] = useState(false);
+  // Search ("my follow-ups") opens on your own people
+  const [mine, setMine] = useState(() => typeof window !== "undefined" && new URLSearchParams(location.search).has("mine"));
   const [tab, setTab] = useState<ColKey>("call");
   if (!me || !access) return null;
 

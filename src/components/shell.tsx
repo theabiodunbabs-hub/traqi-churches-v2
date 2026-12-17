@@ -28,7 +28,7 @@ import { settingsPages } from "@/lib/settings-pages";
 import { Preloader } from "./preloader";
 import { unreadCount, useInboxPoll } from "./inbox";
 import { AboutYou, aboutAnswers, type About } from "./about-you";
-import { allowed, ask, searchAll, type Answer } from "@/lib/ask";
+import { SmartSearch } from "./smart-search";
 
 type Item = { href: string; label: string; icon: typeof Home; show: (a: Access) => boolean; badge?: number };
 type Hub = { key: string; label: string; icon: typeof Home; items: Item[] };
@@ -143,6 +143,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isIn = (href: string) => { const [base, query] = href.split("?"); const onPage = path === base || path.startsWith(base + "/"); return onPage && (!query || path !== base || (typeof window !== "undefined" && (location.search.includes(query) || (!location.search.includes("tab=") && query === "tab=people")))); };
   const activeHub = hubs.find((h) => h.key === "settings" ? path.startsWith("/settings") || path.startsWith("/activity") : h.items.some((i) => isIn(i.href)));
   const canAdd = access.can("followup.assign") || access.can("people.edit");
+  // Round 19: search offers only what this person's menu offers
+  const searchPages = [...hubs.flatMap((h) => h.items.map((i) => i.href.split("?")[0])), ...settingsPages.filter((x) => x.show(access)).map((x) => x.href)];
   const isOwner = mode === "demo" ? access.isLead : ownerLive;
   const home = path === "/today";
 
@@ -227,7 +229,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <ChurchHeader active={home} />
         <div className="flex gap-2 px-3 pb-3">
           <button type="button" onClick={() => setPalette(true)} className="flex flex-1 items-center gap-2 rounded-xl bg-white/[.07] px-3 py-2.5 text-sm text-white/70 transition hover:bg-white/[.11] hover:text-white">
-            <Search size={15} /> {staff ? "Search or ask" : "Ask Traqi"}
+            <Search size={15} /> Search or ask
             <kbd className="ml-auto rounded-md bg-white/10 px-1.5 text-[12px] text-white/70">⌘K</kbd>
           </button>
           {inboxBtn("bg-white/[.07] text-white/80 hover:bg-white/[.11] hover:text-white")}
@@ -314,7 +316,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Toasts />
       <Asker />
       <FirstSignIn />
-      <Palette open={paletteOpen} onClose={() => setPalette(false)} />
+      <SmartSearch open={paletteOpen} onClose={() => setPalette(false)} pages={searchPages} canAdd={canAdd} onAdd={() => setAdd(true)} />
       <AddFirstTimer open={addOpen} onClose={() => setAdd(false)} />
       <Notifications open={bell} onClose={() => setBell(false)} notes={notes} seen={seen} />
       <FeedbackSheet open={feedback} onClose={() => setFeedback(false)} />
@@ -494,98 +496,6 @@ export function InstallPrompt() {
           })}
         </ol>
       </Sheet>
-    </div>
-  );
-}
-
-/** Members find people by name, title, department, group or skill, with numbers only when allowed. */
-function PaletteDirectory({ q }: { q: string }) {
-  const r = useDirectory("search", q);
-  return <DirectoryList {...r} empty="Nobody matches yet. Try a title, a department or a skill." />;
-}
-
-/** One box for everything: find a person, or ask Traqi a question. */
-function Palette({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { access, state } = useStore();
-  const router = useRouter();
-  const [q, setQ] = useState("");
-  const [i, setI] = useState(0);
-  const [asked, setAsked] = useState<Answer | null>(null);
-  const [list, setList] = useState(false);
-  useEffect(() => { if (!open) { setQ(""); setI(0); setAsked(null); setList(false); } }, [open]);
-  if (!open || !access) return null;
-  const { people, answer } = q.trim() ? searchAll(state, access, q) : { people: [], answer: null };
-  const shown = asked ?? answer;
-  const chips = allowed(access).filter((c) => ["attendance", "firsttimers", "birthdays", "quiet", "events", "classes"].includes(c.key)).slice(0, 4);
-  const go = (href: string) => { onClose(); router.push(href); };
-  const total = access.isMemberOnly ? 0 : access.visiblePeople().length;
-  return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center px-3 pt-[8vh] sm:px-4 sm:pt-[12vh]" role="dialog" aria-modal aria-label="Search or ask">
-      <button type="button" aria-label="Close" className="fade absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="rise relative w-full max-w-lg overflow-hidden rounded-2xl bg-surface shadow-2xl ring-1 ring-line">
-        <form className="flex items-center gap-3 border-b border-line px-4" onSubmit={(e) => { e.preventDefault(); if (people[i] && !answer) go(`/people/${people[i].id}`); else if (q.trim()) setAsked(ask(state, access, q)); }}>
-          <Search size={18} className="shrink-0 text-muted" />
-          <input
-            autoFocus value={q} placeholder={access.isMemberOnly ? "Find a person or a skill, or ask about events" : "Find a person, or ask a question"}
-            onChange={(e) => { setQ(e.target.value); setI(0); setAsked(null); }}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") onClose();
-              if (e.key === "ArrowDown") setI((x) => Math.min(x + 1, people.length - 1));
-              if (e.key === "ArrowUp") setI((x) => Math.max(x - 1, 0));
-            }}
-            className="h-14 min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted"
-          />
-          <button type="button" onClick={onClose} className="rounded-lg p-2 text-muted hover:bg-page" aria-label="Close"><X size={17} /></button>
-        </form>
-        <div className="max-h-[65vh] overflow-y-auto p-2">
-          {access.isMemberOnly && q.trim().length >= 2 && !shown && <div className="p-2"><PaletteDirectory q={q.trim()} /></div>}
-          {shown && (
-            <div className="pop m-1 mb-2 rounded-2xl bg-brand-soft/50 p-4">
-              <div className="flex items-start gap-3">
-                {shown.number ? <span className="num shrink-0 text-[32px] font-semibold leading-none text-brand">{shown.number}</span> : <Sparkles size={18} className="mt-0.5 shrink-0 text-brand" />}
-                <div className="min-w-0 flex-1">
-                  <p className="font-display text-[16px] font-semibold">{shown.title}</p>
-                  <p className="mt-0.5 text-[14px] text-ink-soft">{shown.text}</p>
-                  <div className="mt-2 flex flex-wrap gap-3 text-[13.5px] font-medium">
-                    {shown.people && shown.people.length > 0 && <button type="button" className="min-h-9 text-brand" onClick={() => setList(!list)}>{list ? "Hide" : `See the ${shown.people.length} ${shown.people.length === 1 ? "person" : "people"}`}</button>}
-                    {shown.href && <button type="button" className="min-h-9 text-brand" onClick={() => go(shown.href!)}>Open</button>}
-                  </div>
-                </div>
-              </div>
-              {list && shown.people && <ul className="mt-2 space-y-0.5">{shown.people.map((p) => (
-                <li key={p.id}><button type="button" onClick={() => go(`/people/${p.id}`)} className="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-surface"><Avatar person={p} size={28} /><span className="truncate text-[14px] font-medium">{fullName(p)}</span></button></li>
-              ))}</ul>}
-            </div>
-          )}
-          {people.length > 0 && (
-            <>
-              {shown && <p className="px-3 pb-1 pt-2 text-[12px] font-semibold uppercase tracking-wide text-muted">People</p>}
-              <ul>{people.map((p, idx) => (
-                <li key={p.id}>
-                  <button type="button" onClick={() => go(`/people/${p.id}`)} onMouseEnter={() => setI(idx)} className={cx("flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left", idx === i && "bg-brand-soft")}>
-                    <Avatar person={p} size={34} />
-                    <span className="min-w-0 flex-1"><span className="block truncate font-medium">{fullName(p)}</span><span className="block truncate text-[12.5px] text-muted">{[stageInfo(p.stage).label, p.location].filter(Boolean).join(" · ")}</span></span>
-                  </button>
-                </li>
-              ))}</ul>
-            </>
-          )}
-          {q.trim() && !people.length && !shown && (
-            <div className="px-3 py-5 text-center text-sm text-muted">
-              No one matches “{q}”.
-              <button type="button" onClick={() => setAsked(ask(state, access, q))} className="mt-2 block w-full font-medium text-brand">Ask Traqi instead</button>
-            </div>
-          )}
-          {!q.trim() && (
-            <div className="p-2">
-              {!access.isMemberOnly && <p className="mb-3 px-1 text-[13.5px] text-muted">Type a name or phone number to find any of the {total} people you can see, or ask a question:</p>}
-              <div className="flex flex-wrap gap-2">{chips.map((c) => (
-                <button type="button" key={c.key} onClick={() => { setQ(c.label); setAsked(ask(state, access, c.label)); }} className="min-h-9 rounded-full bg-page px-3 text-[13px] text-ink-soft ring-1 ring-line hover:ring-brand/40">{c.label}</button>
-              ))}</div>
-            </div>
-          )}
-        </div>
-      </div>
     </div>
   );
 }
